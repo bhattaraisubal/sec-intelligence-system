@@ -21,9 +21,9 @@ from datetime import timedelta
 
 from chunk_and_embed import EMBEDDING_MODEL, generate_embeddings, rerank
 from config import FISCAL_YEAR_END_MONTH, TICKERS, build_filing_url
+from db import get_db_connection
 from guardrails import load_guardrails
 from rag_query import CONCEPT_ALIASES, resolve_concepts
-from xbrl_to_postgres import get_db_connection
 
 ANNUAL_DAYS = (350, 380)
 QUARTER_DAYS = (80, 105)
@@ -584,8 +584,8 @@ def search_filings(ev: Evidence, query: str, ticker: str, fiscal_year: int | Non
     for d in docs:
         text = d["text"][:MAX_CHUNK_CHARS]
         ev.add_text(text)
-        excerpts.append({"section": d["section"], "heading": d["heading"],
-                         "relevance": round(d["rerank_score"], 2), "text": text,
+        relevance = {"relevance": round(d["rerank_score"], 2)} if "rerank_score" in d else {}
+        excerpts.append({"section": d["section"], "heading": d["heading"], **relevance, "text": text,
                          "source": ev.cite(filing["accession"], t, filing["form"], period, d["section"])})
     return {"filing": f"{t} {filing['form']} FY{period}, filed {filing['filed']}", "excerpts": excerpts}
 

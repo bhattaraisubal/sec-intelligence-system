@@ -1,0 +1,25 @@
+# Render Blueprint for the backend: Dashboard -> New -> Blueprint.
+services:
+  - type: web
+    name: sec-intelligence-api
+    runtime: python
+    plan: free                 # 512 MB; sleeps when idle, so the next request waits for it to wake
+    region: virginia           # same region as the Neon database
+    branch: main
+    buildCommand: pip install -r requirements-server.txt
+    startCommand: uvicorn api_server:app --host 0.0.0.0 --port $PORT --workers 1
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.14.2"
+      - key: RERANK_ENABLED    # the reranking model doesn't fit in 512 MB
+        value: "false"
+      - key: DAILY_QUERY_LIMIT
+        value: "5"
+      - key: GLOBAL_DAILY_LIMIT
+        value: "60"
+      # Entered in the Render dashboard, never stored in git.
+      - key: DATABASE_URL      # Neon's pooled connection string
+        sync: false
+      - key: OPENAI_API_KEY
+        sync: false

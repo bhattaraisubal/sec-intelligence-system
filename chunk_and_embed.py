@@ -24,7 +24,6 @@ import psycopg2
 from psycopg2 import pool
 from psycopg2.extras import execute_values
 from openai import OpenAI
-from sentence_transformers import CrossEncoder
 from dotenv import load_dotenv
 
 load_dotenv()
@@ -48,12 +47,16 @@ client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 # Cross-encoder for reranking (lazy loaded)
 _reranker = None
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
+# The model needs about 300 MB of memory. Turn it off on small servers to keep vector search order.
+RERANK_ENABLED = os.getenv("RERANK_ENABLED", "true").lower() not in ("0", "false", "no", "off")
 
 
 def get_reranker():
     """Lazy load the cross-encoder reranker model."""
     global _reranker
     if _reranker is None:
+        from sentence_transformers import CrossEncoder  # slow and large, so only loaded if used
+
         print(f"Loading reranker model: {RERANKER_MODEL}")
         # Suppress noisy safetensors/tqdm output (position_ids UNEXPECTED, progress bar)
         _old_stderr = sys.stderr
@@ -84,6 +87,8 @@ def rerank(query: str, documents: list[dict], top_k: int = 5) -> list[dict]:
     """
     if not documents:
         return []
+    if not RERANK_ENABLED:
+        return documents[:top_k]
 
     reranker = get_reranker()
 

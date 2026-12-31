@@ -98,7 +98,7 @@ graph TD
   - `GET /cache/stats` - Cache statistics
   - `POST /cache/clear` - Clear cache by layer
 - **CORS**: Configured via `FRONTEND_URL` env var
-- **DATABASE_URL**: Auto-parsed into individual `PG_*` env vars for Railway compatibility
+- **DATABASE_URL**: Auto-parsed into individual `PG_*` env vars for hosted databases
 
 ### Research Agent (`agent.py`, `agent_tools.py`)
 
