@@ -1,10 +1,10 @@
-# SEC Filing Research Agent
+# SEC Filing Intelligence
 
 > **Ask questions about SEC filings in plain English.** An AI agent looks up reported figures, reads the filings, checks its numbers, and answers with links to the source. Then you can ask a follow-up.
 
 **Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal/sec-intelligence-system)
 
-![The agent comparing Apple and Microsoft, with a results table, numbered citations and source links](docs/agent-screenshot.png)
+![An answer comparing Apple and Microsoft, with cited passages highlighted and linked to their source filings](docs/agent-screenshot.png)
 
 ## Why I Built This
 
@@ -219,7 +219,8 @@ For detailed documentation, see:
 - **Follow-up questions** - Multi-turn chat that keeps context
 - **Live step trace** - See each lookup and its result as it runs, and stop at any time
 - **Figure tracing** - Shows how many figures were matched to retrieved data, and flags any that were not
-- **Source links** - Numbered citations open the filing on sec.gov
+- **Highlighted citations** - Text and table values cited to a filing are highlighted. Hover a source to see exactly what it supports, or click through to sec.gov
+- **Company overview** - Latest annual revenue, net income and margin for every covered company
 - **Cost tracking** - Token usage and estimated cost per question
 - **Redis caching** - Repeated standalone questions return instantly (optional)
 
@@ -272,7 +273,10 @@ sec_rag_system/
 ├── Procfile                   # Process start command
 └── frontend/                  # React frontend
     └── src/
-        └── App.js             # Chat UI: step trace, answers, citations, sources
+        ├── App.js             # Screens: company overview, chat, sources
+        ├── Answer.js          # Answer rendering with highlighted citations
+        ├── citations.js       # Works out which text each citation covers
+        └── About.js           # "How it works" page
 ```
 
 ## Local Development
@@ -322,6 +326,7 @@ npm start
 ```bash
 # Offline: no OpenAI calls or database needed
 python -m unittest discover tests
+cd frontend && npm test -- --watchAll=false
 ```
 
 ### Data Ingestion
@@ -370,6 +375,7 @@ Deploy the backend before the frontend: the web app needs `/agent/stream`.
 | POST | `/agent/stream` | SSE research agent: `{"query": "...", "history": [{"question", "answer"}]}` |
 | POST | `/query/stream` | SSE streaming query (classification + plan + result) |
 | POST | `/query` | Non-streaming query |
+| GET | `/companies` | Latest annual headline figures for each company |
 | GET | `/health` | Health check |
 | GET | `/cache/stats` | Redis cache statistics |
 | POST | `/cache/clear` | Clear cache (optional `layer` param) |

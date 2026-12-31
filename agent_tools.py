@@ -677,6 +677,45 @@ def calculate(ev: Evidence, calculations: list[dict]) -> dict:
     return {"results": results}
 
 
+# --- Company overview (for the UI, not a tool) -------------------------------
+
+COMPANY_NAMES = {
+    "AAPL": "Apple", "MSFT": "Microsoft", "NVDA": "NVIDIA", "AMZN": "Amazon", "GOOGL": "Alphabet",
+    "META": "Meta", "BRK-B": "Berkshire Hathaway", "LLY": "Eli Lilly", "AVGO": "Broadcom", "JPM": "JPMorgan Chase",
+}
+_overview_cache: tuple[float, list[dict]] | None = None
+
+
+def company_overview() -> list[dict]:
+    """Latest annual headline figures for every covered company (cached for an hour)."""
+    global _overview_cache
+    if _overview_cache and time.time() - _overview_cache[0] < 3600:
+        return _overview_cache[1]
+
+    def growth(points, year):
+        now, before = points.get(year), points.get(year - 1)
+        return round((now["value"] / before["value"] - 1) * 100, 1) if now and before and before["value"] > 0 else None
+
+    out = []
+    for t in TICKERS:
+        revenue, income = (_series(t, m, "annual")[0] for m in ("revenue", "net income"))
+        years = revenue.keys() & income.keys()
+        if not years:
+            continue
+        y = max(years)
+        filing = next((f for f in _filings(t) if f["form"] == "10-K" and f["year"] == y), None)
+        out.append({
+            "ticker": t, "name": COMPANY_NAMES[t], "fiscal_year": y,
+            "period_end": revenue[y]["end"].isoformat(),
+            "revenue": revenue[y]["value"], "revenue_yoy": growth(revenue, y),
+            "net_income": income[y]["value"], "net_income_yoy": growth(income, y),
+            "net_margin": round(income[y]["value"] / revenue[y]["value"] * 100, 1),
+            "filing_url": build_filing_url(filing["accession"], t) if filing else None,
+        })
+    _overview_cache = (time.time(), out)
+    return out
+
+
 # --- Registry ---------------------------------------------------------------
 
 def _tool(name: str, description: str, properties: dict) -> dict:

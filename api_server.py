@@ -36,6 +36,7 @@ from rag_query import rag_query, classify_query, build_retrieval_plan, CostTrack
 from cache import cache_stats, cache_clear, get_cached_query_result
 from config import build_filing_url
 from agent import run_agent
+from agent_tools import company_overview
 
 app = FastAPI(title="SEC Filing RAG API")
 
@@ -448,6 +449,12 @@ def handle_query(req: QueryRequest, request: Request):
         "cache_hit": result.get("_cache_hit", False),
         "cost": result.get("cost"),
     }
+
+
+@app.get("/companies")
+def companies():
+    """Latest annual headline figures for each covered company."""
+    return {"companies": company_overview()}
 
 
 @app.get("/health")

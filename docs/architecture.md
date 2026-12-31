@@ -78,11 +78,12 @@ graph TD
 
 ## Component Details
 
-### Frontend (`frontend/src/App.js`)
+### Frontend (`frontend/src/`)
 
 - **Framework**: React with Tailwind CSS
 - **Communication**: Server-Sent Events (SSE) for streaming responses
 - **Features**: Multi-turn chat, live trace of the agent's steps, numbered citations linking to SEC EDGAR, figure-tracing badge, cost tracking
+- **Citation highlighting** (`citations.js`): A citation covers the sentence it ends, back to the previous citation. In tables, one in the header covers its column and one in the first cell covers its row. Highlights show what the agent cited, not independent proof that the filing supports it
 - **Conversation state**: Held in the browser. Each request sends recent turns as `history`; the server is stateless
 
 ### API Server (`api_server.py`)
@@ -92,6 +93,7 @@ graph TD
   - `POST /agent/stream` - SSE streaming research agent (used by the frontend)
   - `POST /query/stream` - SSE streaming (classification -> retrieval plan -> result)
   - `POST /query` - Non-streaming (backwards compatible)
+  - `GET /companies` - Latest annual figures for the company overview (cached for an hour)
   - `GET /health` - Health check
   - `GET /cache/stats` - Cache statistics
   - `POST /cache/clear` - Clear cache by layer

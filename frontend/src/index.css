@@ -1,81 +1,54 @@
-@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600;700&display=swap');
-
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
-/* Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: #0c0f14;
-}
-::-webkit-scrollbar-thumb {
-  background: #1e2433;
-  border-radius: 3px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #2a3040;
+:root { color-scheme: dark; }
+body { background: #0b0c0e; }
+
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #2b2f35; }
+::selection { background: rgba(127, 176, 234, 0.35); }
+
+a:focus-visible, button:focus-visible, summary:focus-visible {
+  outline: 2px solid #f2a93b;
+  outline-offset: 2px;
 }
 
-/* Text glow utilities */
-.text-glow-teal {
-  text-shadow: 0 0 8px rgba(20, 184, 166, 0.4), 0 0 20px rgba(20, 184, 166, 0.15);
+/* Text backed by a filing. data-state is set while a source is being inspected. */
+.claim {
+  color: inherit;
+  padding: 1px 2px;
+  margin: 0 -2px;
+  background: rgba(242, 169, 59, 0.17);
+  box-shadow: inset 0 -1px rgba(242, 169, 59, 0.6);
+  -webkit-box-decoration-break: clone;
+  box-decoration-break: clone;
+  transition: background-color 120ms, box-shadow 120ms;
 }
-.text-glow-amber {
-  text-shadow: 0 0 8px rgba(245, 158, 11, 0.4), 0 0 20px rgba(245, 158, 11, 0.15);
+.claim[data-state="active"] {
+  background: rgba(242, 169, 59, 0.32);
+  box-shadow: inset 0 -2px #f2a93b;
 }
-.text-glow-blue {
-  text-shadow: 0 0 8px rgba(59, 130, 246, 0.4), 0 0 20px rgba(59, 130, 246, 0.15);
-}
-
-/* Panel inset border style */
-.bb-panel-inset {
-  border: 1px solid #1e2433;
-  box-shadow: inset 0 1px 0 rgba(255,255,255,0.02);
-}
-
-/* Row hover for tables and lists */
-.bb-row-hover {
-  transition: background-color 0.15s ease;
-}
-.bb-row-hover:hover {
-  background-color: #222838;
+.claim[data-state="muted"],
+.no-highlight .claim:not([data-state="active"]) {
+  background: transparent;
+  box-shadow: none;
 }
 
-/* Selection color */
-::selection {
-  background: rgba(20, 184, 166, 0.25);
-  color: #f1f5f9;
+.cite {
+  display: inline-block;
+  min-width: 15px;
+  margin-left: 3px;
+  padding: 0 3px;
+  font: 600 10px/15px "IBM Plex Mono", ui-monospace, monospace;
+  text-align: center;
+  vertical-align: 3px;
+  color: #0b0c0e;
+  background: #c98a2b;
 }
+a.cite:hover, a.cite:focus-visible { background: #ffc266; }
 
-@keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(200%); }
-}
-
-/* Landing page animations */
-@keyframes fade-up {
-  from { opacity: 0; transform: translateY(12px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@keyframes glow-pulse {
-  0%, 100% { text-shadow: 0 0 8px rgba(20, 184, 166, 0.4), 0 0 20px rgba(20, 184, 166, 0.15); }
-  50% { text-shadow: 0 0 16px rgba(20, 184, 166, 0.6), 0 0 40px rgba(20, 184, 166, 0.25), 0 0 60px rgba(20, 184, 166, 0.08); }
-}
-@keyframes count-border {
-  from { border-color: rgba(20, 184, 166, 0.35); }
-  to { border-color: rgba(30, 36, 51, 1); }
-}
-.animate-fade-up {
-  opacity: 0;
-  animation: fade-up 0.6s ease-out both;
-}
-.animate-glow-pulse {
-  animation: glow-pulse 3s ease-in-out infinite;
-}
-.animate-count-border {
-  animation: count-border 1.5s ease-out both;
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
 }
