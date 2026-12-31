@@ -82,12 +82,14 @@ graph TD
 
 - **Framework**: React with Tailwind CSS
 - **Communication**: Server-Sent Events (SSE) for streaming responses
-- **Features**: Real-time classification display, retrieval plan animation, confidence breakdown, source links to SEC EDGAR, cost tracking
+- **Features**: Multi-turn chat, live trace of the agent's steps, numbered citations linking to SEC EDGAR, figure-tracing badge, cost tracking
+- **Conversation state**: Held in the browser. Each request sends recent turns as `history`; the server is stateless
 
 ### API Server (`api_server.py`)
 
 - **Framework**: FastAPI
 - **Endpoints**:
+  - `POST /agent/stream` - SSE streaming research agent (used by the frontend)
   - `POST /query/stream` - SSE streaming (classification -> retrieval plan -> result)
   - `POST /query` - Non-streaming (backwards compatible)
   - `GET /health` - Health check
@@ -96,7 +98,28 @@ graph TD
 - **CORS**: Configured via `FRONTEND_URL` env var
 - **DATABASE_URL**: Auto-parsed into individual `PG_*` env vars for Railway compatibility
 
+### Research Agent (`agent.py`, `agent_tools.py`)
+
+A tool-using loop on the OpenAI Responses API. The model picks tools, reads the results, and repeats until it answers or reaches a limit.
+
+| Tool | Purpose |
+|------|---------|
+| `get_metrics` | XBRL figures for several tickers, metrics and years, annual or quarterly |
+| `get_segments` | A metric by product, business segment and geography |
+| `search_filings` | Semantic search plus reranking within one 10-K or 10-Q |
+| `get_statement` | A full financial statement |
+| `calculate` | Arithmetic on figures the tools returned |
+
+- **Events**: `step`, `tool_start`, `tool_end`, `answer_delta`, `note`, `revising`, `result`, `error`, `done`
+- **Verification**: Dollar amounts, percentages and scaled numbers in the answer are matched to tool output, allowing for rounding. Untraceable figures, unknown citations or missing citations trigger one correction; whatever remains is flagged. This checks figures, not reasoning
+- **Period matching**: Facts are chosen by period dates, not the stored `fiscal_year`. A filing also stores prior-year and year-to-date comparatives under its own label, and AVGO years ending in early November are labelled a year late
+- **Known data gap**: Some tickers (e.g. AAPL, NVDA, AVGO) have only Q1 for quarterly cash flow, because 10-Qs report later quarters as year-to-date and those rows were not ingested
+- **Settings**: `AGENT_MODEL` (default `gpt-6-luna`), `AGENT_REASONING_EFFORT` (`medium`), `AGENT_MAX_STEPS` (10), `AGENT_MAX_SECONDS` (120). Add a price to `_PRICING` in `rag_query.py` when changing the model, otherwise cost is not shown
+- **Tests**: `python -m unittest discover tests` (no API or database needed)
+
 ### Query Engine (`rag_query.py`)
+
+The original fixed pipeline, still served by `/query` and `/query/stream`.
 
 The core pipeline has 4 stages:
 
@@ -121,10 +144,11 @@ The core pipeline has 4 stages:
 
 ### Caching (`cache.py`)
 
-Three-layer Redis cache with graceful degradation (works without Redis):
+Four-layer Redis cache with graceful degradation (works without Redis):
 
 | Layer | Key | TTL | Contents |
 |-------|-----|-----|----------|
+| Agent Results | `sec_rag:v3:agent:<hash>` | 1h | Agent answers to standalone questions (not follow-ups) |
 | Query Results | `sec_rag:v3:query:<hash>` | 1h | Full `rag_query()` output |
 | Classification | `sec_rag:v3:classify:<hash>` | 2h | `classify_query()` output |
 | Retrieval | `sec_rag:v3:retrieval:<hash>` | 1h | Route-specific retrieval data |

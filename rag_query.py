@@ -57,6 +57,7 @@ MODEL = "gpt-4o-mini"
 # Pricing per 1M tokens (USD)
 _PRICING = {
     "gpt-4o-mini": {"input": 0.15, "output": 0.60},
+    "gpt-6-luna": {"input": 0.10, "cached_input": 0.01, "output": 0.50},
     "text-embedding-3-small": {"input": 0.02, "output": 0.0},
 }
 
@@ -71,10 +72,18 @@ class CostTracker:
     def record(self, phase: str, model: str, usage, elapsed_ms: float = 0):
         """Record tokens and cost for a completed API call."""
         pricing = _PRICING.get(model, {"input": 0.0, "output": 0.0})
-        prompt_tokens = getattr(usage, "prompt_tokens", 0) or 0
-        completion_tokens = getattr(usage, "completion_tokens", 0) or 0
+        # Chat Completions reports prompt/completion tokens; Responses reports input/output.
+        prompt_tokens = getattr(usage, "prompt_tokens", None) or getattr(usage, "input_tokens", 0) or 0
+        completion_tokens = getattr(usage, "completion_tokens", None) or getattr(usage, "output_tokens", 0) or 0
         total_tokens = prompt_tokens + completion_tokens
-        cost = (prompt_tokens * pricing["input"] + completion_tokens * pricing["output"]) / 1_000_000
+        discounted = 0
+        if "cached_input" in pricing:
+            discounted = getattr(getattr(usage, "input_tokens_details", None), "cached_tokens", 0) or 0
+        cost = (
+            (prompt_tokens - discounted) * pricing["input"]
+            + discounted * pricing.get("cached_input", 0)
+            + completion_tokens * pricing["output"]
+        ) / 1_000_000
         throughput = round(total_tokens / (elapsed_ms / 1000), 1) if elapsed_ms > 0 else 0
 
         self._phases.append({

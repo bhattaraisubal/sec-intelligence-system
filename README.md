@@ -2,7 +2,7 @@
 
 > **Query SEC filings in plain English.** Structured XBRL data + vector search over filing narratives — answers in seconds, not hours.
 
-**Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal-eng/sec-intelligence-system)
+**Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal/sec-intelligence-system)
 
 ![Demo](demo.gif)
 
@@ -69,6 +69,8 @@ Answering real analyst questions often requires **both simultaneously** — and 
 - **5 specialized retrieval routes** — The engine classifies each query and routes to the right pipeline (metric lookup, timeseries, full statement, narrative search, or hybrid)
 
 ## Architecture
+
+The web app uses a research agent that chooses its own tools; see [Research Agent](docs/architecture.md#research-agent-agentpy-agent_toolspy). The diagram below shows the original fixed pipeline, still available at `/query`.
 
 ```mermaid
 %%{init: {'theme': 'dark', 'themeVariables': {'primaryColor': '#1e293b', 'primaryBorderColor': '#475569', 'lineColor': '#64748b'}}}%%
@@ -175,15 +177,16 @@ For detailed documentation, see:
 
 ## Features
 
-- **Intelligent Query Routing** - Classifies queries and routes to the optimal retrieval strategy
-- **5 Retrieval Pipelines** - Metric lookup, timeseries, full statements, narrative search, and hybrid
+- **Research Agent** - Plans lookups, runs tools in parallel, reads results, and changes approach when one comes back empty
+- **Follow-Up Questions** - Multi-turn chat that keeps context ("what drove that?")
+- **Self-Checking** - Traces figures in the answer back to retrieved data, corrects once, and flags what it cannot trace
+- **Fixed Pipeline API** - The original classifier and 5 retrieval routes remain at `/query`
 - **Semantic Search** - Vector similarity search over 10-K/10-Q sections using pgvector embeddings
 - **XBRL Data Extraction** - Structured financial data from SEC EDGAR XBRL filings
-- **Confidence Scoring** - Investor-grade confidence tiers with signal breakdown
-- **Contradiction Detection** - Identifies conflicting data across sources
+- **Confidence Scoring and Contradiction Detection** - On the `/query` pipeline
 - **Source Attribution** - Every answer links back to SEC EDGAR filings
-- **Streaming UI** - Real-time classification, retrieval plan, and answer streaming via SSE
-- **Redis Caching** - Three-layer cache (query results, classifications, retrievals)
+- **Streaming UI** - Live trace of each agent step and answer streaming via SSE
+- **Redis Caching** - Agent answers, query results, classifications and retrievals
 - **Cost Tracking** - Per-query OpenAI token usage and cost estimates
 
 ## Tech Stack
@@ -195,7 +198,7 @@ For detailed documentation, see:
 | Database | PostgreSQL + pgvector |
 | Embeddings | OpenAI `text-embedding-3-small` (1536 dims) |
 | Reranking | `cross-encoder/ms-marco-MiniLM-L-6-v2` |
-| LLM | GPT-4o-mini |
+| LLM | GPT-6 Luna (agent), GPT-4o-mini (`/query` pipeline) |
 | Data Source | SEC EDGAR (XBRL + full filings) |
 
 ## Coverage
@@ -209,6 +212,9 @@ For detailed documentation, see:
 ```
 sec_rag_system/
 ├── api_server.py              # FastAPI server (SSE streaming + REST)
+├── agent.py                   # Research agent: tool loop, verification, streaming
+├── agent_tools.py             # Agent tools: metrics, segments, search, statements, calculator
+├── tests/                     # Offline agent tests
 ├── rag_query.py               # Query engine: classifier, router, retrieval, generation
 ├── config.py                  # Tickers, years, fiscal year mappings
 ├── guardrails.py              # Retrieval filtering + confidence scoring
@@ -241,7 +247,7 @@ sec_rag_system/
 
 ```bash
 # Clone
-git clone https://github.com/bhattaraisubal-eng/sec-intelligence-system.git
+git clone https://github.com/bhattaraisubal/sec-intelligence-system.git
 cd sec-intelligence-system
 
 # Backend
@@ -296,6 +302,7 @@ Deployed on **Railway** (backend + PostgreSQL) and **Vercel** (frontend).
 | `FRONTEND_URL` | Vercel frontend URL (for CORS) |
 | `EMBEDDING_MODEL` | `text-embedding-3-small` |
 | `EMBEDDING_DIMENSION` | `1536` |
+| `AGENT_MODEL` | Optional, default `gpt-6-luna` |
 
 ### Environment Variables (Vercel)
 
@@ -307,6 +314,7 @@ Deployed on **Railway** (backend + PostgreSQL) and **Vercel** (frontend).
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
+| POST | `/agent/stream` | SSE research agent: `{"query": "...", "history": [{"question", "answer"}]}` |
 | POST | `/query/stream` | SSE streaming query (classification + plan + result) |
 | POST | `/query` | Non-streaming query |
 | GET | `/health` | Health check |
