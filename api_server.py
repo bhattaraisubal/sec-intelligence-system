@@ -1,6 +1,6 @@
 """
 FastAPI server wrapping the SEC Filing RAG query engine.
-Run: .venv/bin/uvicorn api_server:app --host 0.0.0.0 --port 8000
+Run: .venv/bin/uvicorn api_server:app --reload --port 8000
 """
 
 import json
@@ -8,34 +8,36 @@ import os
 import re
 import time
 import traceback
-from collections import defaultdict
-from datetime import date
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, unquote, urlparse
 
 from dotenv import load_dotenv
 
 load_dotenv()
 
-# Railway (and similar PaaS) provide DATABASE_URL as a single connection string.
+# Hosted databases (Neon and others) provide DATABASE_URL as a single connection string.
 # Parse it into individual PG_* env vars that the rest of the codebase expects.
 _database_url = os.environ.get("DATABASE_URL")
 if _database_url and not os.environ.get("PG_HOST"):
     _parsed = urlparse(_database_url)
     os.environ.setdefault("PG_HOST", _parsed.hostname or "localhost")
     os.environ.setdefault("PG_PORT", str(_parsed.port or 5432))
-    os.environ.setdefault("PG_USER", _parsed.username or "")
-    os.environ.setdefault("PG_PASSWORD", _parsed.password or "")
+    os.environ.setdefault("PG_USER", unquote(_parsed.username or ""))
+    os.environ.setdefault("PG_PASSWORD", unquote(_parsed.password or ""))
     os.environ.setdefault("PG_DATABASE", _parsed.path.lstrip("/") or "sec_filings")
+    if _sslmode := parse_qs(_parsed.query).get("sslmode"):
+        os.environ.setdefault("PGSSLMODE", _sslmode[0])  # read by libpq
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
+import rate_limit
 from rag_query import rag_query, classify_query, build_retrieval_plan, CostTracker
 from cache import cache_stats, cache_clear, get_cached_query_result
 from config import build_filing_url
 from agent import run_agent
+from agent_tools import company_overview
 
 app = FastAPI(title="SEC Filing RAG API")
 
@@ -60,8 +62,6 @@ app.add_middleware(
 DAILY_QUERY_LIMIT = int(os.environ.get("DAILY_QUERY_LIMIT", "5"))
 GLOBAL_DAILY_LIMIT = int(os.environ.get("GLOBAL_DAILY_LIMIT", "60"))
 ADMIN_API_KEY = os.environ.get("ADMIN_API_KEY", "")
-_rate_limit_store: dict[str, dict] = defaultdict(lambda: {"date": date.today(), "count": 0})
-_global_counter: dict[str, int | object] = {"date": date.today(), "count": 0}
 
 
 def _get_client_ip(request: Request) -> str:
@@ -80,53 +80,16 @@ def _is_admin(request: Request) -> bool:
     return key == ADMIN_API_KEY
 
 
-def _check_rate_limit(ip: str) -> tuple[bool, int, str | None]:
-    """Check if IP is within daily limit and global cap. Returns (allowed, remaining, reason)."""
-    today = date.today()
-
-    # Reset global counter on new day
-    if _global_counter["date"] != today:
-        _global_counter["date"] = today
-        _global_counter["count"] = 0
-
-    # Check global limit first
-    if _global_counter["count"] >= GLOBAL_DAILY_LIMIT:
-        return False, 0, "global"
-
-    # Check per-IP limit
-    entry = _rate_limit_store[ip]
-    if entry["date"] != today:
-        entry["date"] = today
-        entry["count"] = 0
-
-    if entry["count"] >= DAILY_QUERY_LIMIT:
-        remaining = 0
-        return False, remaining, "ip"
-
-    remaining = min(
-        DAILY_QUERY_LIMIT - entry["count"],
-        GLOBAL_DAILY_LIMIT - int(_global_counter["count"]),
-    )
-    return True, remaining, None
-
-
-def _increment_rate_limit(ip: str):
-    """Increment query count for IP and global counter."""
-    _rate_limit_store[ip]["count"] += 1
-    _global_counter["count"] = int(_global_counter["count"]) + 1
-
-
 def _enforce_rate_limit(request: Request) -> JSONResponse | None:
     """Count this query against the caller's quota. Returns a 429 response if exhausted."""
     if _is_admin(request):
         return None
-    client_ip = _get_client_ip(request)
-    allowed, _, reason = _check_rate_limit(client_ip)
-    if not allowed:
-        msg = "Service query limit reached for today. Please try again tomorrow." if reason == "global" else "Daily query limit reached. Please try again tomorrow."
-        return JSONResponse(status_code=429, content={"error": msg, "limit": DAILY_QUERY_LIMIT})
-    _increment_rate_limit(client_ip)
-    return None
+    reason = rate_limit.consume(_get_client_ip(request), DAILY_QUERY_LIMIT, GLOBAL_DAILY_LIMIT)
+    if reason is None:
+        return None
+    msg = ("The site has reached its question limit for today. Please try again tomorrow." if reason == "global"
+           else f"You've used all {DAILY_QUERY_LIMIT} of your questions for today. Please try again tomorrow.")
+    return JSONResponse(status_code=429, content={"error": msg, "limit": DAILY_QUERY_LIMIT})
 
 
 ROUTE_NAME_MAP = {
@@ -450,6 +413,12 @@ def handle_query(req: QueryRequest, request: Request):
     }
 
 
+@app.get("/companies")
+def companies():
+    """Latest annual headline figures for each covered company."""
+    return {"companies": company_overview()}
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
@@ -458,9 +427,8 @@ def health():
 @app.get("/rate-limit/status")
 def rate_limit_status(request: Request):
     """Check remaining queries for the calling IP."""
-    client_ip = _get_client_ip(request)
-    allowed, remaining, reason = _check_rate_limit(client_ip)
-    return {"limit": DAILY_QUERY_LIMIT, "global_limit": GLOBAL_DAILY_LIMIT, "remaining": remaining, "allowed": allowed}
+    remaining = rate_limit.remaining(_get_client_ip(request), DAILY_QUERY_LIMIT, GLOBAL_DAILY_LIMIT)
+    return {"limit": DAILY_QUERY_LIMIT, "global_limit": GLOBAL_DAILY_LIMIT, "remaining": remaining, "allowed": remaining > 0}
 
 
 

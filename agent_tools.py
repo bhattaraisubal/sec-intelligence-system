@@ -21,9 +21,9 @@ from datetime import timedelta
 
 from chunk_and_embed import EMBEDDING_MODEL, generate_embeddings, rerank
 from config import FISCAL_YEAR_END_MONTH, TICKERS, build_filing_url
+from db import get_db_connection
 from guardrails import load_guardrails
 from rag_query import CONCEPT_ALIASES, resolve_concepts
-from xbrl_to_postgres import get_db_connection
 
 ANNUAL_DAYS = (350, 380)
 QUARTER_DAYS = (80, 105)
@@ -584,8 +584,8 @@ def search_filings(ev: Evidence, query: str, ticker: str, fiscal_year: int | Non
     for d in docs:
         text = d["text"][:MAX_CHUNK_CHARS]
         ev.add_text(text)
-        excerpts.append({"section": d["section"], "heading": d["heading"],
-                         "relevance": round(d["rerank_score"], 2), "text": text,
+        relevance = {"relevance": round(d["rerank_score"], 2)} if "rerank_score" in d else {}
+        excerpts.append({"section": d["section"], "heading": d["heading"], **relevance, "text": text,
                          "source": ev.cite(filing["accession"], t, filing["form"], period, d["section"])})
     return {"filing": f"{t} {filing['form']} FY{period}, filed {filing['filed']}", "excerpts": excerpts}
 
@@ -675,6 +675,45 @@ def calculate(ev: Evidence, calculations: list[dict]) -> dict:
             ev.add_percents(value, value * 100)
         results.append(entry)
     return {"results": results}
+
+
+# --- Company overview (for the UI, not a tool) -------------------------------
+
+COMPANY_NAMES = {
+    "AAPL": "Apple", "MSFT": "Microsoft", "NVDA": "NVIDIA", "AMZN": "Amazon", "GOOGL": "Alphabet",
+    "META": "Meta", "BRK-B": "Berkshire Hathaway", "LLY": "Eli Lilly", "AVGO": "Broadcom", "JPM": "JPMorgan Chase",
+}
+_overview_cache: tuple[float, list[dict]] | None = None
+
+
+def company_overview() -> list[dict]:
+    """Latest annual headline figures for every covered company (cached for an hour)."""
+    global _overview_cache
+    if _overview_cache and time.time() - _overview_cache[0] < 3600:
+        return _overview_cache[1]
+
+    def growth(points, year):
+        now, before = points.get(year), points.get(year - 1)
+        return round((now["value"] / before["value"] - 1) * 100, 1) if now and before and before["value"] > 0 else None
+
+    out = []
+    for t in TICKERS:
+        revenue, income = (_series(t, m, "annual")[0] for m in ("revenue", "net income"))
+        years = revenue.keys() & income.keys()
+        if not years:
+            continue
+        y = max(years)
+        filing = next((f for f in _filings(t) if f["form"] == "10-K" and f["year"] == y), None)
+        out.append({
+            "ticker": t, "name": COMPANY_NAMES[t], "fiscal_year": y,
+            "period_end": revenue[y]["end"].isoformat(),
+            "revenue": revenue[y]["value"], "revenue_yoy": growth(revenue, y),
+            "net_income": income[y]["value"], "net_income_yoy": growth(income, y),
+            "net_margin": round(income[y]["value"] / revenue[y]["value"] * 100, 1),
+            "filing_url": build_filing_url(filing["accession"], t) if filing else None,
+        })
+    _overview_cache = (time.time(), out)
+    return out
 
 
 # --- Registry ---------------------------------------------------------------

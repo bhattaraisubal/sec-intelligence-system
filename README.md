@@ -1,10 +1,10 @@
-# SEC Filing Research Agent
+# SEC Filing Intelligence
 
 > **Ask questions about SEC filings in plain English.** An AI agent looks up reported figures, reads the filings, checks its numbers, and answers with links to the source. Then you can ask a follow-up.
 
 **Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal/sec-intelligence-system)
 
-![The agent comparing Apple and Microsoft, with a results table, numbered citations and source links](docs/agent-screenshot.png)
+![An answer comparing Apple and Microsoft, with cited passages highlighted and linked to their source filings](docs/agent-screenshot.png)
 
 ## Why I Built This
 
@@ -219,7 +219,8 @@ For detailed documentation, see:
 - **Follow-up questions** - Multi-turn chat that keeps context
 - **Live step trace** - See each lookup and its result as it runs, and stop at any time
 - **Figure tracing** - Shows how many figures were matched to retrieved data, and flags any that were not
-- **Source links** - Numbered citations open the filing on sec.gov
+- **Highlighted citations** - Text and table values cited to a filing are highlighted. Hover a source to see exactly what it supports, or click through to sec.gov
+- **Company overview** - Latest annual revenue, net income and margin for every covered company
 - **Cost tracking** - Token usage and estimated cost per question
 - **Redis caching** - Repeated standalone questions return instantly (optional)
 
@@ -268,11 +269,15 @@ sec_rag_system/
 ├── section_vector_tables.py   # pgvector table setup
 ├── backfill_pipeline.py       # Unified data ingestion pipeline
 ├── requirements.txt           # Python dependencies
-├── railway.toml               # Railway deployment config
+├── requirements-server.txt    # Smaller set for the hosted server
+├── render.yaml                # Render deployment config
 ├── Procfile                   # Process start command
 └── frontend/                  # React frontend
     └── src/
-        └── App.js             # Chat UI: step trace, answers, citations, sources
+        ├── App.js             # Screens: company overview, chat, sources
+        ├── Answer.js          # Answer rendering with highlighted citations
+        ├── citations.js       # Works out which text each citation covers
+        └── About.js           # "How it works" page
 ```
 
 ## Local Development
@@ -309,7 +314,7 @@ EMBEDDING_DIMENSION=1536
 EOF
 
 # Start backend
-uvicorn api_server:app --host 0.0.0.0 --port 8000
+uvicorn api_server:app --reload --port 8000
 
 # Frontend (separate terminal)
 cd frontend
@@ -320,8 +325,9 @@ npm start
 ### Tests
 
 ```bash
-# Offline: no OpenAI calls or database needed
+# No OpenAI calls. Database tests are skipped if Postgres isn't running
 python -m unittest discover tests
+cd frontend && npm test -- --watchAll=false
 ```
 
 ### Data Ingestion
@@ -333,25 +339,26 @@ python backfill_pipeline.py
 
 ## Deployment
 
-Deployed on **Railway** (backend + PostgreSQL) and **Vercel** (frontend).
+Set up for **Render** (backend), **Neon** (PostgreSQL) and **Vercel** (frontend). `render.yaml` defines the backend: in Render, choose New → Blueprint and pick this repository.
 
 | Component | Service |
 |-----------|---------|
 | Frontend | [Vercel](https://vercel.com) (free) |
-| Backend | [Railway](https://railway.app) ($5/mo Hobby) |
-| Database | Railway PostgreSQL (pgvector Docker image) |
+| Backend | [Render](https://render.com) (free, 512 MB; sleeps when idle) |
+| Database | [Neon](https://neon.com) with pgvector (about 3.5 GB, so a paid plan) |
 
-### Environment Variables (Railway)
+### Environment Variables (Render)
 
 | Variable | Description |
 |----------|-------------|
-| `DATABASE_URL` | PostgreSQL connection string (auto-parsed into PG_* vars) |
+| `DATABASE_URL` | Neon's pooled connection string (auto-parsed into PG_* vars) |
 | `OPENAI_API_KEY` | OpenAI API key |
 | `FRONTEND_URL` | Vercel frontend URL (for CORS) |
 | `EMBEDDING_MODEL` | `text-embedding-3-small` |
 | `EMBEDDING_DIMENSION` | `1536` |
 | `AGENT_MODEL` | Optional. Agent model (default `gpt-6-luna`) |
 | `AGENT_REASONING_EFFORT` | Optional. Default `medium` |
+| `RERANK_ENABLED` | Optional. `false` skips the reranking model, which doesn't fit in 512 MB (default `true`) |
 | `DAILY_QUERY_LIMIT` | Optional. Questions per visitor per day, including follow-ups (default `5`) |
 | `GLOBAL_DAILY_LIMIT` | Optional. Questions per day across all visitors (default `60`) |
 
@@ -361,7 +368,7 @@ Deploy the backend before the frontend: the web app needs `/agent/stream`.
 
 | Variable | Description |
 |----------|-------------|
-| `REACT_APP_BACKEND_URL` | Railway backend URL |
+| `REACT_APP_BACKEND_URL` | Render backend URL |
 
 ## API Endpoints
 
@@ -370,6 +377,7 @@ Deploy the backend before the frontend: the web app needs `/agent/stream`.
 | POST | `/agent/stream` | SSE research agent: `{"query": "...", "history": [{"question", "answer"}]}` |
 | POST | `/query/stream` | SSE streaming query (classification + plan + result) |
 | POST | `/query` | Non-streaming query |
+| GET | `/companies` | Latest annual headline figures for each company |
 | GET | `/health` | Health check |
 | GET | `/cache/stats` | Redis cache statistics |
 | POST | `/cache/clear` | Clear cache (optional `layer` param) |

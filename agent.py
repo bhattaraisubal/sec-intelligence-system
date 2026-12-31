@@ -7,11 +7,12 @@ checked against what the tools returned, and sent back once for correction if
 a figure or citation cannot be traced.
 """
 
+import hashlib
+import json
 import os
 import re
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import json
 from datetime import date
 
 from agent_tools import (TOOL_SCHEMAS, Evidence, coverage_summary, describe_call, parse_numbers,
@@ -69,11 +70,19 @@ give buy or sell advice.
 # Answer format
 - Lead with the direct answer in one or two sentences, then only the support it needs. Markdown; use a \
 table to compare companies or periods.
-- Cite with the bracketed `source` numbers from tool results, right after the claim: [1] or [1, 3]. \
-Do not add a source list; the interface shows one. Any answer with figures needs citations.
+- Cite with the bracketed `source` numbers from tool results: [1] or [1, 3]. The interface highlights the \
+sentence each citation ends, so put one at the end of every sentence that relies on a filing, including the \
+opening summary, not one per paragraph. Cite only the sources that sentence uses.
+- In tables, cite in the column header when a column comes from one source, or in the first cell of a row \
+when a row does. Never use a separate citation or source column.
+- No LaTeX. Do not add a source list; the interface shows one. Any answer with figures needs citations.
 - Make sure words match the numbers: do not call two figures similar when they differ by more than about 10%.
 - Say when a figure is derived or computed rather than reported, and say plainly what you could not find.
 """
+
+
+# Changing the prompt must not serve answers written under the old one.
+_CACHE_KEY = f"{AGENT_MODEL}:{hashlib.sha256(INSTRUCTIONS.encode()).hexdigest()[:8]}"
 
 
 def _history_messages(history: list[dict]) -> list[dict]:
@@ -137,7 +146,7 @@ def run_agent(question: str, history: list[dict] | None = None):
         yield "error", {"error": reason or "Please enter a question."}
         return
 
-    if not history and (cached := get_cached_agent_result(question, AGENT_MODEL)):
+    if not history and (cached := get_cached_agent_result(question, _CACHE_KEY)):
         for call in cached["trace"]:
             yield "tool_end", call
         yield "result", {**cached, "cache_hit": True, "response_time": round(time.time() - started, 2)}
@@ -218,7 +227,7 @@ def run_agent(question: str, history: list[dict] | None = None):
         "cache_hit": False,
     }
     if not history and not check["unsupported_figures"]:
-        set_cached_agent_result(question, AGENT_MODEL, result)
+        set_cached_agent_result(question, _CACHE_KEY, result)
     yield "result", result
 
 
