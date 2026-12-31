@@ -1,10 +1,10 @@
-# SEC Filing Intelligence Engine
+# SEC Filing Research Agent
 
-> **Query SEC filings in plain English.** Structured XBRL data + vector search over filing narratives — answers in seconds, not hours.
+> **Ask questions about SEC filings in plain English.** An AI agent looks up reported figures, reads the filings, checks its numbers, and answers with links to the source. Then you can ask a follow-up.
 
 **Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal/sec-intelligence-system)
 
-![Demo](demo.gif)
+![The agent comparing Apple and Microsoft, with a results table, numbered citations and source links](docs/agent-screenshot.png)
 
 ## Why I Built This
 
@@ -33,15 +33,15 @@ Sounds simple. Here's what it actually takes:
 
 That's **30–60 minutes** of manual work. For one question.
 
-**What this engine returns in ~5 seconds:**
+**What the agent finds, in seconds:**
 
 | | Apple (AAPL) | Microsoft (MSFT) |
 |---|---|---|
-| **FY2023 Revenue** | $383.29B | $211.91B |
-| **Top segment** | iPhone — $200.58B (52%) | Microsoft Cloud — $137.4B (65%) |
-| **#2 segment** | Services — $85.20B (22%) | Office Commercial — $69.27B (33%) |
+| **FY2023 revenue** | $383.29B | $211.91B |
+| **Largest contributor** | iPhone: $200.58B (52%) | Intelligent Cloud: $87.91B (41%) |
+| **Second largest** | Services: $85.20B (22%) | Productivity and Business Processes: $69.27B (33%) |
 
-Plus source citations linking directly to the SEC filings, a confidence score, and contradiction detection — all streamed in real time.
+Apple is shown by product and Microsoft by business segment, as originally reported in each FY2023 10-K. Every answer links to the filings it used, and you can watch each lookup as it happens.
 
 ### The core insight
 
@@ -52,25 +52,61 @@ SEC filings contain **two fundamentally different types of information**:
 | **Structured data** | Revenue, net income, EPS, total assets | Relational DB queries over parsed XBRL facts |
 | **Unstructured narrative** | Risk Factors, MD&A, Business descriptions | Vector similarity search + reranking |
 
-Answering real analyst questions often requires **both simultaneously** — and each needs a completely different retrieval strategy. One-size-fits-all RAG doesn't work here.
+Real analyst questions often need **both**, and what to look up next depends on what the last lookup showed. A pipeline that retrieves once and answers once can't do that, so an agent decides each step.
 
-### What this engine does differently
+### What makes it different
 
-- **Structured data first** — Financial metrics come from XBRL facts via indexed relational queries, not from extracting numbers out of prose
-- **Vector search only where it belongs** — Narrative questions use pgvector embeddings + cross-encoder reranking across 134K+ filing chunks; precise metrics never touch the embedding pipeline
-- **Domain complexity handled, not hidden**
-  - NVIDIA's fiscal year ends in January (FY2024 = Feb 2023–Jan 2024)
-  - XBRL concept tags get renamed across years (`us-gaap:Revenues` → `us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax`)
-  - Q4 data doesn't exist in SEC filings — derived by subtracting Q1–Q3 from the annual total
-- **Trust built in, not bolted on**
-  - 0–100 confidence score from 5 weighted signals
-  - Direct source links to the filing on sec.gov
-  - Contradiction detection: flags when narrative claims conflict with actual XBRL numbers
-- **5 specialized retrieval routes** — The engine classifies each query and routes to the right pipeline (metric lookup, timeseries, full statement, narrative search, or hybrid)
+- **It works in steps.** The agent splits a question into lookups, runs independent ones in parallel, reads the results, and tries another route when one comes back empty
+- **It remembers the conversation.** Ask "what drove that?" or "how does NVIDIA compare?"
+- **Numbers come from structured data.** Financial metrics come from XBRL facts, and margins and growth rates come from a calculator tool, not the model's arithmetic
+- **Search is for narrative.** Risks, strategy and management's explanations come from pgvector search with cross-encoder reranking over 130K+ filing chunks
+- **It checks its figures.** Dollar amounts and percentages are matched to the retrieved data. A mismatch gets one correction, and anything still unmatched is flagged to the reader
+- **It handles the awkward parts of filings**
+  - Fiscal years end in different months (NVIDIA's FY2024 ran Feb 2023–Jan 2024)
+  - One filing holds this quarter, last year's quarter and year-to-date totals, so facts are selected by their actual period dates
+  - Companies change XBRL tags over time (`us-gaap:Revenues` → `us-gaap:RevenueFromContractWithCustomerExcludingAssessedTax`)
+  - There is no Q4 10-Q, so Q4 is derived from the annual total
 
 ## Architecture
 
-The web app uses a research agent that chooses its own tools; see [Research Agent](docs/architecture.md#research-agent-agentpy-agent_toolspy). The diagram below shows the original fixed pipeline, still available at `/query`.
+```mermaid
+%%{init: {'theme': 'dark', 'themeVariables': {'primaryColor': '#1e293b', 'primaryBorderColor': '#475569', 'lineColor': '#64748b'}}}%%
+graph TD
+    A["Question + recent chat"] --> B["Research agent<br/>GPT-6 Luna"]
+    B <-->|"calls and results, repeated as needed"| tools
+
+    subgraph tools [" Tools "]
+        direction TB
+        D["get_metrics<br/>XBRL figures"]
+        E["get_segments<br/>revenue breakdowns"]
+        F["search_filings<br/>vector search + reranking"]
+        G["get_statement<br/>full statements"]
+        H["calculate<br/>margins, growth, ratios"]
+    end
+
+    tools --> K[("PostgreSQL + pgvector")]
+    B -->|"draft answer"| V{"Figures and<br/>citations traced?"}
+    V -->|"no"| X["Correct once,<br/>then flag what remains"]
+    V -->|"yes"| R["Answer with source links"]
+    X --> R
+
+    classDef io fill:#10b981,stroke:#059669,color:#fff,stroke-width:2px
+    classDef agent fill:#8b5cf6,stroke:#7c3aed,color:#fff,stroke-width:2px
+    classDef check fill:#f59e0b,stroke:#d97706,color:#fff,stroke-width:2px
+    classDef db fill:#3b82f6,stroke:#2563eb,color:#fff,stroke-width:2px
+    class A,R io
+    class B agent
+    class V,X check
+    class K db
+    style tools fill:transparent,stroke:#475569,stroke-width:1px,stroke-dasharray:5 5
+```
+
+Each step streams to the browser over SSE as it happens. A question is capped at 10 steps, and the agent stops looking things up after 120 seconds. See [Research Agent](docs/architecture.md#research-agent-agentpy-agent_toolspy) for details.
+
+<details>
+<summary>Original fixed pipeline (still available at <code>/query</code>)</summary>
+
+This version classifies each question, sends it down one of five retrieval routes, and answers once. It also provides a 0–100 confidence score and contradiction detection.
 
 ```mermaid
 %%{init: {'theme': 'dark', 'themeVariables': {'primaryColor': '#1e293b', 'primaryBorderColor': '#475569', 'lineColor': '#64748b'}}}%%
@@ -132,6 +168,8 @@ graph TD
     style trust fill:transparent,stroke:#475569,stroke-width:1px,stroke-dasharray:5 5
 ```
 
+</details>
+
 ### Data Ingestion Pipeline
 
 ```mermaid
@@ -173,21 +211,17 @@ For detailed documentation, see:
 - [Key Decisions & Challenges](docs/decisions-and-challenges.md) - Engineering trade-offs, domain complexities, deployment, and lessons learned
 - [System Architecture](docs/architecture.md) - Component design, data flow, caching, guardrails
 - [Database Design](docs/database.md) - Table schemas, indexes, vector search, data volumes
-- [Retrieval Routes](docs/retrieval-routes.md) - How each query route works with examples
+- [Retrieval Routes](docs/retrieval-routes.md) - How each route in the original `/query` pipeline works
 
 ## Features
 
-- **Research Agent** - Plans lookups, runs tools in parallel, reads results, and changes approach when one comes back empty
-- **Follow-Up Questions** - Multi-turn chat that keeps context ("what drove that?")
-- **Self-Checking** - Traces figures in the answer back to retrieved data, corrects once, and flags what it cannot trace
-- **Fixed Pipeline API** - The original classifier and 5 retrieval routes remain at `/query`
-- **Semantic Search** - Vector similarity search over 10-K/10-Q sections using pgvector embeddings
-- **XBRL Data Extraction** - Structured financial data from SEC EDGAR XBRL filings
-- **Confidence Scoring and Contradiction Detection** - On the `/query` pipeline
-- **Source Attribution** - Every answer links back to SEC EDGAR filings
-- **Streaming UI** - Live trace of each agent step and answer streaming via SSE
-- **Redis Caching** - Agent answers, query results, classifications and retrievals
-- **Cost Tracking** - Per-query OpenAI token usage and cost estimates
+- **Multi-step research** - The agent plans lookups and adapts to what it finds
+- **Follow-up questions** - Multi-turn chat that keeps context
+- **Live step trace** - See each lookup and its result as it runs, and stop at any time
+- **Figure tracing** - Shows how many figures were matched to retrieved data, and flags any that were not
+- **Source links** - Numbered citations open the filing on sec.gov
+- **Cost tracking** - Token usage and estimated cost per question
+- **Redis caching** - Repeated standalone questions return instantly (optional)
 
 ## Tech Stack
 
@@ -207,6 +241,13 @@ For detailed documentation, see:
 
 **Filings:** 10-K (annual) and 10-Q (quarterly) from 2010 to present
 
+## Limitations
+
+- Figure tracing checks numbers, not reasoning. An answer can quote correct figures and still compare them wrongly, so check the linked filing before relying on it
+- Narrative search covers Risk Factors, MD&A and some Business sections, not whole filings
+- Quarterly cash flow is stored only for Q1 for some companies (AAPL, NVDA, AVGO). The agent can work out later quarters from year-to-date statements
+- Not investment advice
+
 ## Project Structure
 
 ```
@@ -215,9 +256,9 @@ sec_rag_system/
 ├── agent.py                   # Research agent: tool loop, verification, streaming
 ├── agent_tools.py             # Agent tools: metrics, segments, search, statements, calculator
 ├── tests/                     # Offline agent tests
-├── rag_query.py               # Query engine: classifier, router, retrieval, generation
+├── rag_query.py               # Original /query pipeline, plus shared XBRL concept mapping
 ├── config.py                  # Tickers, years, fiscal year mappings
-├── guardrails.py              # Retrieval filtering + confidence scoring
+├── guardrails.py              # Query validation, retrieval filtering, confidence scoring
 ├── guardrails.yaml            # Guardrail thresholds and config
 ├── cache.py                   # Redis caching layer
 ├── chunk_and_embed.py         # Section chunking + OpenAI embeddings
@@ -231,7 +272,7 @@ sec_rag_system/
 ├── Procfile                   # Process start command
 └── frontend/                  # React frontend
     └── src/
-        └── App.js             # Main UI with streaming, charts, confidence display
+        └── App.js             # Chat UI: step trace, answers, citations, sources
 ```
 
 ## Local Development
@@ -276,6 +317,13 @@ npm install
 npm start
 ```
 
+### Tests
+
+```bash
+# Offline: no OpenAI calls or database needed
+python -m unittest discover tests
+```
+
 ### Data Ingestion
 
 ```bash
@@ -302,7 +350,12 @@ Deployed on **Railway** (backend + PostgreSQL) and **Vercel** (frontend).
 | `FRONTEND_URL` | Vercel frontend URL (for CORS) |
 | `EMBEDDING_MODEL` | `text-embedding-3-small` |
 | `EMBEDDING_DIMENSION` | `1536` |
-| `AGENT_MODEL` | Optional, default `gpt-6-luna` |
+| `AGENT_MODEL` | Optional. Agent model (default `gpt-6-luna`) |
+| `AGENT_REASONING_EFFORT` | Optional. Default `medium` |
+| `DAILY_QUERY_LIMIT` | Optional. Questions per visitor per day, including follow-ups (default `5`) |
+| `GLOBAL_DAILY_LIMIT` | Optional. Questions per day across all visitors (default `60`) |
+
+Deploy the backend before the frontend: the web app needs `/agent/stream`.
 
 ### Environment Variables (Vercel)
 
@@ -321,10 +374,10 @@ Deployed on **Railway** (backend + PostgreSQL) and **Vercel** (frontend).
 | GET | `/cache/stats` | Redis cache statistics |
 | POST | `/cache/clear` | Clear cache (optional `layer` param) |
 
-## Example Queries
+## Example Questions
 
-- "What was Apple's revenue in 2023?"
-- "How has NVIDIA revenue changed from 2020 to 2024?"
-- "Compare net income AAPL vs MSFT 2023"
-- "What are the key risk factors in Meta's latest 10-K?"
-- "Show JPMorgan balance sheet for 2023"
+- "Why did NVIDIA's revenue grow so much in fiscal 2025?" Then: "What risks did management flag about that?"
+- "Compare operating margins for Apple, Microsoft and Alphabet since 2022"
+- "What drove Broadcom's drop in net income in fiscal 2024?"
+- "How much free cash flow did Apple generate each quarter of fiscal 2024?"
+- "Show JPMorgan's balance sheet for 2023"
