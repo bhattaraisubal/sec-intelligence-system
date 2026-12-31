@@ -30,10 +30,12 @@ if _database_url and not os.environ.get("PG_HOST"):
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from rag_query import rag_query, classify_query, build_retrieval_plan, CostTracker
 from cache import cache_stats, cache_clear, get_cached_query_result
+from config import build_filing_url
+from agent import run_agent
 
 app = FastAPI(title="SEC Filing RAG API")
 
@@ -114,6 +116,19 @@ def _increment_rate_limit(ip: str):
     _global_counter["count"] = int(_global_counter["count"]) + 1
 
 
+def _enforce_rate_limit(request: Request) -> JSONResponse | None:
+    """Count this query against the caller's quota. Returns a 429 response if exhausted."""
+    if _is_admin(request):
+        return None
+    client_ip = _get_client_ip(request)
+    allowed, _, reason = _check_rate_limit(client_ip)
+    if not allowed:
+        msg = "Service query limit reached for today. Please try again tomorrow." if reason == "global" else "Daily query limit reached. Please try again tomorrow."
+        return JSONResponse(status_code=429, content={"error": msg, "limit": DAILY_QUERY_LIMIT})
+    _increment_rate_limit(client_ip)
+    return None
+
+
 ROUTE_NAME_MAP = {
     "metric_lookup": "Metric Lookup",
     "timeseries": "Timeseries",
@@ -121,36 +136,6 @@ ROUTE_NAME_MAP = {
     "narrative": "Narrative Search",
     "hybrid": "Hybrid",
 }
-
-# CIK numbers for supported tickers (used to build SEC EDGAR filing URLs)
-TICKER_CIK = {
-    "AAPL": "320193",
-    "MSFT": "789019",
-    "NVDA": "1045810",
-    "AMZN": "1018724",
-    "GOOGL": "1652044",
-    "META": "1326801",
-    "BRK-B": "1067983",
-    "LLY": "59478",
-    "AVGO": "1649338",
-    "JPM": "19617",
-}
-
-
-def _build_filing_url(accession_number, ticker):
-    """Build a SEC EDGAR filing index URL from an accession number and ticker.
-
-    URL format: https://www.sec.gov/Archives/edgar/data/{CIK}/{accession_nodash}/{accession}-index.htm
-    """
-    if not accession_number or not ticker:
-        return None
-    cik = TICKER_CIK.get(ticker.upper())
-    if not cik:
-        return None
-    accession_clean = accession_number.strip()
-    accession_nodash = accession_clean.replace("-", "")
-    return f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/{accession_clean}-index.htm"
-
 
 class QueryRequest(BaseModel):
     query: str
@@ -178,7 +163,7 @@ def _build_sources(result):
                 }
                 # Build EDGAR URL from accession_number
                 accession = s.get("accession_number")
-                url = _build_filing_url(accession, src_ticker)
+                url = build_filing_url(accession, src_ticker)
                 if url:
                     src["filing_url"] = url
                 sources.append(src)
@@ -277,7 +262,7 @@ def _enrich_relational_sources(sources):
                         else:
                             acc = form_map.get("10-K") or form_map.get("10-Q")
                         if acc:
-                            url = _build_filing_url(acc, ticker)
+                            url = build_filing_url(acc, ticker)
                             if url:
                                 s["filing_url"] = url
         finally:
@@ -292,20 +277,43 @@ def _sse_event(event_type, data):
     return f"event: {event_type}\ndata: {json.dumps(data)}\n\n"
 
 
+class AgentTurn(BaseModel):
+    question: str = Field(max_length=2000)
+    answer: str = Field(max_length=20000)
+
+
+class AgentRequest(BaseModel):
+    query: str
+    history: list[AgentTurn] = Field(default_factory=list, max_length=50)
+
+
+@app.post("/agent/stream")
+def handle_agent_stream(req: AgentRequest, request: Request):
+    """SSE endpoint: runs the research agent and streams each step as it happens."""
+    if (blocked := _enforce_rate_limit(request)) is not None:
+        return blocked
+
+    def generate():
+        try:
+            for event, data in run_agent(req.query, [t.model_dump() for t in req.history]):
+                yield _sse_event(event, data)
+        except Exception:
+            traceback.print_exc()
+            yield _sse_event("error", {"error": "The agent hit an unexpected error. Please try again."})
+        yield _sse_event("done", {})
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+    )
+
+
 @app.post("/query/stream")
 def handle_query_stream(req: QueryRequest, request: Request):
     """SSE endpoint: streams classification + retrieval plan, then the full result."""
-    admin = _is_admin(request)
-    if not admin:
-        client_ip = _get_client_ip(request)
-        allowed, remaining, reason = _check_rate_limit(client_ip)
-        if not allowed:
-            msg = "Service query limit reached for today. Please try again tomorrow." if reason == "global" else "Daily query limit reached. Please try again tomorrow."
-            return JSONResponse(
-                status_code=429,
-                content={"error": msg, "limit": DAILY_QUERY_LIMIT},
-            )
-        _increment_rate_limit(client_ip)
+    if (blocked := _enforce_rate_limit(request)) is not None:
+        return blocked
 
     def generate():
         start = time.time()
@@ -405,17 +413,8 @@ def handle_query_stream(req: QueryRequest, request: Request):
 @app.post("/query")
 def handle_query(req: QueryRequest, request: Request):
     """Non-streaming endpoint (backwards compatible)."""
-    admin = _is_admin(request)
-    if not admin:
-        client_ip = _get_client_ip(request)
-        allowed, remaining, reason = _check_rate_limit(client_ip)
-        if not allowed:
-            msg = "Service query limit reached for today. Please try again tomorrow." if reason == "global" else "Daily query limit reached. Please try again tomorrow."
-            return JSONResponse(
-                status_code=429,
-                content={"error": msg, "limit": DAILY_QUERY_LIMIT},
-            )
-        _increment_rate_limit(client_ip)
+    if (blocked := _enforce_rate_limit(request)) is not None:
+        return blocked
     start = time.time()
 
     try:
@@ -474,7 +473,7 @@ def get_cache_stats():
 
 
 class CacheClearRequest(BaseModel):
-    layer: str | None = None  # "query", "classify", "retrieval", or None for all
+    layer: str | None = None  # "agent", "query", "classify", "retrieval", or None for all
 
 
 @app.post("/cache/clear")

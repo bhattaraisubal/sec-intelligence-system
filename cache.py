@@ -145,6 +145,16 @@ def set_cached_query_result(query: str, result: dict) -> bool:
     return cache_set(key, result, TTL_QUERY_RESULT)
 
 
+def get_cached_agent_result(query: str, model: str) -> dict | None:
+    """Check cache for an agent answer to a standalone question."""
+    return cache_get(_make_key("agent", _normalize_query(query), model))
+
+
+def set_cached_agent_result(query: str, model: str, result: dict) -> bool:
+    """Cache an agent answer to a standalone question."""
+    return cache_set(_make_key("agent", _normalize_query(query), model), result, TTL_QUERY_RESULT)
+
+
 def get_cached_classification(query: str) -> dict | None:
     """Check cache for a classification result."""
     key = _make_key("classify", _normalize_query(query))
@@ -205,12 +215,15 @@ def cache_stats() -> dict:
         classify_keys = len(r.keys(f"{CACHE_PREFIX}classify:*"))
         retrieval_keys = len(r.keys(f"{CACHE_PREFIX}retrieval:*"))
 
+        agent_keys = len(r.keys(f"{CACHE_PREFIX}agent:*"))
+
         return {
             "enabled": CACHE_ENABLED,
             "connected": True,
             "redis_url": REDIS_URL,
-            "total_keys": query_keys + classify_keys + retrieval_keys,
+            "total_keys": agent_keys + query_keys + classify_keys + retrieval_keys,
             "layers": {
+                "agent_results": agent_keys,
                 "query_results": query_keys,
                 "classifications": classify_keys,
                 "retrievals": retrieval_keys,

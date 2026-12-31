@@ -132,3 +132,33 @@ def calendar_to_fiscal_year(ticker: str, calendar_year: int) -> int:
     if fy_end_month == 12:
         return calendar_year
     return calendar_year + 1
+
+
+# CIK numbers for supported tickers (used to build SEC EDGAR filing URLs)
+TICKER_CIK = {
+    "AAPL": "320193",
+    "MSFT": "789019",
+    "NVDA": "1045810",
+    "AMZN": "1018724",
+    "GOOGL": "1652044",
+    "META": "1326801",
+    "BRK-B": "1067983",
+    "LLY": "59478",
+    "AVGO": "1649338",
+    "JPM": "19617",
+}
+
+
+def build_filing_url(accession_number, ticker):
+    """Build a SEC EDGAR filing index URL from an accession number and ticker.
+
+    URL format: https://www.sec.gov/Archives/edgar/data/{CIK}/{accession_nodash}/{accession}-index.htm
+    """
+    if not accession_number or not ticker:
+        return None
+    cik = TICKER_CIK.get(ticker.upper())
+    if not cik:
+        return None
+    accession_clean = accession_number.strip()
+    accession_nodash = accession_clean.replace("-", "")
+    return f"https://www.sec.gov/Archives/edgar/data/{cik}/{accession_nodash}/{accession_clean}-index.htm"

@@ -24,69 +24,18 @@ function useTypewriter(text, speed = 80) {
 const BACKEND_URL =
   process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
 
-const DAILY_QUERY_LIMIT = parseInt(process.env.REACT_APP_DAILY_QUERY_LIMIT || "5", 10);
-
 // Admin key from URL param (?admin_key=...) — bypasses rate limits
 const _urlParams = new URLSearchParams(window.location.search);
 const ADMIN_KEY = _urlParams.get("admin_key") || "";
 const TICKERS = ["AAPL", "MSFT", "NVDA", "AMZN", "GOOGL", "META", "BRK-B", "LLY", "AVGO", "JPM"];
 
-const ROUTE_LABELS = {
-  metric_lookup: "Metric Lookup",
-  timeseries: "Timeseries",
-  full_statement: "Full Statement",
-  narrative: "Narrative Search",
-  hybrid: "Hybrid",
-  comparison: "Comparison",
-  multi_company: "Multi-Company",
-};
-
 const EXAMPLE_QUERIES = [
-  "What was Apple's revenue in 2023?",
-  "How has NVIDIA revenue changed from 2020 to 2024?",
-  "Compare net income AAPL vs MSFT 2023",
-  "What are the key risk factors in Meta's latest 10-K?",
-  "Show JPMorgan balance sheet for 2023",
+  "Why did NVIDIA's revenue grow so much in fiscal 2025?",
+  "Compare operating margins for Apple, Microsoft and Alphabet since 2022",
+  "What drove Broadcom's drop in net income in fiscal 2024?",
+  "Which of Meta's risk factors involve regulation, and what do they cost?",
+  "Show JPMorgan's balance sheet for 2023",
 ];
-
-const STEP_ICONS = {
-  "Intent Detection": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-  ),
-  "Data Availability": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2 3.6 4 8 4s8-2 8-4V7M4 7c0-2 3.6-4 8-4s8 2 8 4M12 11v4m-2-2h4" />
-  ),
-  "XBRL Concept Resolution": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z" />
-  ),
-  "Metric Lookup (XBRL)": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-  ),
-  "Timeseries Retrieval": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-  ),
-  "Full Statement Retrieval": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-  ),
-  "Structured Data (SQL)": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />
-  ),
-  "Semantic Search (Vector)": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-  ),
-  "Guardrail Filtering": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-  ),
-  "Contradiction Detection": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-  ),
-  "Fusion & Answer Generation": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-  ),
-  "Confidence Scoring": (
-    <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-  ),
-};
 
 /* ------------------------------------------------------------------ */
 /*  XBRL concept → human-friendly label map                            */
@@ -242,6 +191,26 @@ const DECREASE_RE = /\(Decrease\b[^)]*\)|↓|\bdeclin(?:e|ed|ing)\b|\bdecreas(?:
 // Match: ↓ -$75.14 billion | ↑ +6.9% | ↓ 1.1% | +6.9% | -2.8% | -$75.14 billion
 const SIGNED_CHANGE_RE = /([\u2191\u2193])\s*([+-]?\$?[\d,.]+(?:\s*(?:billion|million|thousand))?\s*(?:USD\s*)?(?:%)?)|([+-])(\$?[\d,.]+(?:\s*(?:billion|million|thousand))?\s*(?:USD\s*)?(?:%)?)/ ;
 
+// First signed change in the text, ignoring hyphens inside ranges and names ("2022-2024", "COVID-19").
+function findSignedChange(text) {
+  const re = new RegExp(SIGNED_CHANGE_RE.source, "g");
+  let m;
+  while ((m = re.exec(text)) !== null) {
+    if (m[1] || m.index === 0 || !/[\w)\]]/.test(text[m.index - 1])) return m;
+  }
+  return null;
+}
+
+function Citation({ id, sources }) {
+  const src = (sources || []).find((s) => s.id === id);
+  const cls = "mx-0.5 inline-flex items-center justify-center rounded bg-bb_blue-bg px-1 text-[10px] font-mono leading-4 text-bb_blue-bright border border-bb_blue/20 align-text-top";
+  if (!src?.filing_url) return <span className={cls} title={src?.filing}>{id}</span>;
+  return (
+    <a href={src.filing_url} target="_blank" rel="noopener noreferrer" title={src.filing}
+      className={`${cls} no-underline hover:border-bb_blue/60`}>{id}</a>
+  );
+}
+
 function renderInline(text, sources) {
   if (!text) return null;
   const parts = [];
@@ -251,12 +220,16 @@ function renderInline(text, sources) {
   while (remaining.length > 0) {
     const boldMatch = remaining.match(/\*\*(.+?)\*\*/);
     const sourceMatch = remaining.match(/\[(?:Source|XBRL):\s*([^\]]+)\]/);
-    const changeMatch = remaining.match(SIGNED_CHANGE_RE);
+    const citeMatch = remaining.match(/\[(\d+(?:\s*,\s*\d+)*)\]/);
+    const changeMatch = findSignedChange(remaining);
+    const italicMatch = remaining.match(/(?:^|[\s(])\*([^*\s](?:[^*]*[^*\s])?)\*(?!\*)/);
     const inlineMathMatch = remaining.match(/\\\((.+?)\\\)/);
 
     const matches = [
       boldMatch && { type: "bold", match: boldMatch },
+      italicMatch && { type: "italic", match: italicMatch },
       sourceMatch && { type: "source", match: sourceMatch },
+      citeMatch && { type: "cite", match: citeMatch },
       changeMatch && { type: "change", match: changeMatch },
       inlineMathMatch && { type: "inlineMath", match: inlineMathMatch },
     ].filter(Boolean);
@@ -297,6 +270,13 @@ function renderInline(text, sources) {
         parts.push(
           <strong key={key++} className="font-semibold text-bb-gray-100">{m[1]}</strong>
         );
+      }
+    } else if (earliest.type === "italic") {
+      const lead = m[0].slice(0, m[0].indexOf("*"));
+      parts.push(<span key={key++}>{lead}<em>{renderInline(m[1], sources)}</em></span>);
+    } else if (earliest.type === "cite") {
+      for (const id of m[1].split(",")) {
+        parts.push(<Citation key={key++} id={parseInt(id, 10)} sources={sources} />);
       }
     } else if (earliest.type === "change") {
       // m[1]=arrow m[2]=value for ↑/↓ patterns; m[3]=sign m[4]=value for +/- patterns
@@ -397,217 +377,6 @@ function renderTableCell(cell, sources) {
     );
   }
   return renderInline(cell, sources);
-}
-
-/* ------------------------------------------------------------------ */
-/*  Retrieval Plan — terminal stepper                                  */
-/* ------------------------------------------------------------------ */
-function RetrievalPlan({ steps, activeStep, completed }) {
-  if (!steps || steps.length === 0) return null;
-
-  return (
-    <div className="mt-4 bb-panel-inset rounded bg-bb-panel p-4">
-      <div className="mb-3 flex items-center gap-2">
-        <span className="text-xxs font-mono font-semibold uppercase tracking-widest text-accent">
-          Retrieval Plan
-        </span>
-        {!completed && (
-          <span className="ml-auto text-xxs font-mono text-amber animate-pulse">EXECUTING...</span>
-        )}
-        {completed && (
-          <span className="ml-auto text-xxs font-mono text-accent">COMPLETE</span>
-        )}
-      </div>
-
-      <div className="space-y-0.5">
-        {steps.map((step, i) => {
-          const isActive = !completed && i === activeStep;
-          const isDone = completed || i < activeStep;
-          const icon = STEP_ICONS[step.name];
-
-          return (
-            <div
-              key={i}
-              className={`flex items-start gap-2 py-1.5 px-2 rounded transition-all duration-300 ${
-                isActive ? "bg-accent-bg" : isDone ? "bg-transparent" : "opacity-30"
-              }`}
-            >
-              {/* Status indicator */}
-              <div className="flex-shrink-0 mt-0.5">
-                {isDone ? (
-                  <span className="text-accent font-mono text-xs">&#10003;</span>
-                ) : isActive ? (
-                  <span className="inline-block h-2 w-2 rounded-full bg-accent animate-pulse-dot mt-1" />
-                ) : (
-                  <span className="text-bb-gray-500 font-mono text-xs">{step.step}</span>
-                )}
-              </div>
-
-              {/* Step content */}
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center gap-2">
-                  {icon && (
-                    <svg
-                      className={`h-3.5 w-3.5 flex-shrink-0 ${
-                        isDone ? "text-accent-dim" : isActive ? "text-accent" : "text-bb-gray-500"
-                      }`}
-                      fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}
-                    >
-                      {icon}
-                    </svg>
-                  )}
-                  <span className={`text-xs font-mono ${
-                    isDone ? "text-bb-gray-300" : isActive ? "text-accent" : "text-bb-gray-500"
-                  }`}>
-                    {step.name}
-                  </span>
-                  {step.tag && (
-                    <span className={`rounded px-1 py-0.5 text-xxs font-mono uppercase ${
-                      step.tag === "primary"
-                        ? "bg-bb_blue-bg text-bb_blue-bright"
-                        : "bg-bb-surface text-bb-gray-400"
-                    }`}>
-                      {step.tag}
-                    </span>
-                  )}
-                </div>
-
-                {(isDone || isActive) && step.actions && step.actions.length > 0 && (
-                  <div className="mt-0.5 space-y-0">
-                    {step.actions.map((action, j) => (
-                      <p key={j} className="text-xxs font-mono text-bb-gray-400 pl-5">
-                        &rsaquo; {action}
-                      </p>
-                    ))}
-                  </div>
-                )}
-
-                {(isDone || isActive) && step.details && (
-                  <div className="mt-1 flex flex-wrap gap-1 pl-5">
-                    {Object.entries(step.details)
-                      .filter(([k]) => !["route"].includes(k))
-                      .map(([k, v]) => {
-                        const isMissing = typeof v === "string" && (v.startsWith("NO ") || v.includes("MISSING"));
-                        return (
-                          <span key={k} className={`inline-flex items-center rounded px-1.5 py-0.5 text-xxs font-mono border ${
-                            isMissing
-                              ? "bg-amber/10 border-amber/30"
-                              : "bg-bb-surface border-bb-border"
-                          }`}>
-                            <span className="mr-1 text-bb-gray-400">{k}:</span>
-                            <span className={isMissing ? "text-amber" : "text-bb-gray-200"}>
-                              {typeof v === "object" ? JSON.stringify(v) : String(v)}
-                            </span>
-                          </span>
-                        );
-                      })}
-                  </div>
-                )}
-
-                {(isDone || isActive) && step.warnings && step.warnings.length > 0 && (
-                  <div className="mt-1 space-y-0 pl-5">
-                    {step.warnings.map((warning, j) => (
-                      <p key={j} className="text-xxs font-mono text-amber">
-                        &#x26A0; {warning}
-                      </p>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Terminal Spinner                                                    */
-/* ------------------------------------------------------------------ */
-function TerminalSpinner() {
-  return (
-    <div className="flex items-center gap-3 py-8 px-4">
-      <span className="inline-block h-2 w-2 rounded-full bg-accent animate-pulse-dot" />
-      <span className="text-sm font-mono text-accent">Classifying query...</span>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Skeleton loader — mimics the answer layout while loading            */
-/* ------------------------------------------------------------------ */
-function AnswerSkeleton() {
-  const shimmerClass = "relative overflow-hidden bg-bb-surface rounded after:absolute after:inset-0 after:bg-gradient-to-r after:from-transparent after:via-bb-hover after:to-transparent after:animate-[shimmer_1.5s_infinite]";
-  return (
-    <div className="space-y-4 animate-fade-up" style={{ animationDelay: "0s" }}>
-      {/* Metadata strip skeleton */}
-      <div className="flex items-center gap-2">
-        <div className={`h-6 w-28 rounded ${shimmerClass}`} />
-        <div className={`h-6 w-16 rounded ${shimmerClass}`} />
-        <div className={`h-6 w-14 rounded ${shimmerClass}`} />
-      </div>
-
-      {/* Answer card skeleton */}
-      <div className="bb-panel-inset rounded bg-bb-panel p-4">
-        <div className="flex items-center gap-2 mb-3 pb-2 border-b border-bb-border">
-          <div className="w-1 h-4 bg-accent/30 rounded-full" />
-          <div className={`h-4 w-20 rounded ${shimmerClass}`} />
-        </div>
-
-        <div className="space-y-3">
-          {/* Section heading */}
-          <div className={`h-5 w-48 rounded ${shimmerClass}`} />
-
-          {/* Bullet points */}
-          <div className="flex gap-2 pl-2">
-            <span className="mt-2 h-1 w-1 flex-shrink-0 rounded-full bg-bb-border" />
-            <div className={`h-4 w-full rounded ${shimmerClass}`} />
-          </div>
-          <div className="flex gap-2 pl-2">
-            <span className="mt-2 h-1 w-1 flex-shrink-0 rounded-full bg-bb-border" />
-            <div className={`h-4 w-5/6 rounded ${shimmerClass}`} />
-          </div>
-
-          {/* Section heading */}
-          <div className={`h-5 w-40 rounded mt-2 ${shimmerClass}`} />
-
-          {/* Bullet points */}
-          <div className="flex gap-2 pl-2">
-            <span className="mt-2 h-1 w-1 flex-shrink-0 rounded-full bg-bb-border" />
-            <div className={`h-4 w-full rounded ${shimmerClass}`} />
-          </div>
-          <div className="flex gap-2 pl-2">
-            <span className="mt-2 h-1 w-1 flex-shrink-0 rounded-full bg-bb-border" />
-            <div className={`h-4 w-4/6 rounded ${shimmerClass}`} />
-          </div>
-
-          {/* Table skeleton */}
-          <div className="mt-3 rounded border border-bb-border overflow-hidden">
-            <div className="flex border-b border-bb-border bg-bb-surface">
-              <div className={`h-7 w-1/4 m-1 rounded ${shimmerClass}`} />
-              <div className={`h-7 w-1/4 m-1 rounded ${shimmerClass}`} />
-              <div className={`h-7 w-1/4 m-1 rounded ${shimmerClass}`} />
-            </div>
-            {[0, 1].map((r) => (
-              <div key={r} className="flex border-b border-bb-border/50">
-                <div className={`h-6 w-1/4 m-1.5 rounded ${shimmerClass}`} />
-                <div className={`h-6 w-1/4 m-1.5 rounded ${shimmerClass}`} />
-                <div className={`h-6 w-1/4 m-1.5 rounded ${shimmerClass}`} />
-              </div>
-            ))}
-          </div>
-
-          {/* Summary line */}
-          <div className={`h-4 w-3/4 rounded mt-2 ${shimmerClass}`} />
-          <div className={`h-4 w-2/3 rounded ${shimmerClass}`} />
-        </div>
-      </div>
-
-      {/* Confidence skeleton */}
-      <div className={`h-12 w-full rounded ${shimmerClass}`} />
-    </div>
-  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -866,83 +635,12 @@ function AnswerBlock({ answer, sources }) {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Confidence Breakdown — horizontal bars                             */
-/* ------------------------------------------------------------------ */
-const SIGNAL_META = {
-  retrieval_quality: { label: "SRC AUTH", color: "bg-bb_blue" },
-  source_coverage: { label: "COVERAGE", color: "bg-accent" },
-  cross_source_agreement: { label: "AGREEMENT", color: "bg-accent" },
-  citation_density: { label: "CITATION", color: "bg-amber" },
-  data_recency: { label: "RECENCY", color: "bg-bb_blue" },
-};
-
-function ConfidenceBreakdown({ confidence }) {
-  if (!confidence || !confidence.signals) return null;
-
-  const { overall_score, tier_label, tier_color, tier_description, signals } = confidence;
-  const scoreColor =
-    tier_color === "green" ? "text-accent" : tier_color === "yellow" ? "text-amber" : "text-bb_red";
-  return (
-    <div className="bb-panel-inset rounded bg-bb-panel p-4">
-      <div className="flex items-center justify-between mb-3">
-        <span className="text-xs font-mono font-semibold uppercase tracking-widest text-bb-gray-300">
-          Confidence
-        </span>
-        <span className={`rounded px-2 py-0.5 text-xs font-mono font-bold border ${
-          tier_color === "green" ? "bg-accent-bg text-accent border-accent/30" :
-          tier_color === "yellow" ? "bg-amber-bg text-amber border-amber/30" :
-          "bg-bb_red-bg text-bb_red border-bb_red/30"
-        }`}>
-          {tier_label}
-        </span>
-      </div>
-
-      {/* Big score number */}
-      <div className="mb-1">
-        <span className={`text-2xl font-mono font-bold tabular-nums ${scoreColor}`}>
-          {Math.round(overall_score)}
-        </span>
-        <span className="text-xs font-mono text-bb-gray-400 ml-1">/ 100</span>
-      </div>
-
-      {tier_description && (
-        <p className="text-xs font-mono text-bb-gray-400 mb-3">{tier_description}</p>
-      )}
-
-      <div className="space-y-2">
-        {Object.entries(signals).map(([key, signal]) => {
-          const meta = SIGNAL_META[key] || { label: key.toUpperCase(), color: "bg-bb-gray-400" };
-          const score = signal.score;
-          const barColor = score >= 80 ? "bg-accent" : score >= 50 ? "bg-amber" : "bg-bb_red";
-
-          return (
-            <div key={key} className="flex items-center gap-2.5">
-              <span className="text-xs font-mono text-bb-gray-200 font-medium w-24 flex-shrink-0">{meta.label}</span>
-              <div className="relative h-2 w-28 flex-shrink-0 overflow-hidden rounded-sm bg-bb-surface">
-                <div
-                  className={`absolute inset-y-0 left-0 rounded-sm ${barColor} transition-all duration-1000 ease-out`}
-                  style={{ width: `${Math.max(score, 2)}%` }}
-                />
-              </div>
-              <span className={`text-xs font-mono font-semibold tabular-nums w-7 text-right flex-shrink-0 ${
-                score >= 80 ? "text-accent" : score >= 50 ? "text-amber" : "text-bb_red"
-              }`}>
-                {Math.round(score)}
-              </span>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /*  Cost Breakdown — "Trade Ticket" style execution cost panel          */
 /* ------------------------------------------------------------------ */
 const PHASE_COLORS = {
   classify:  { bar: "bg-bb_blue", dot: "bg-bb_blue-bright", label: "Classify" },
   decompose: { bar: "bg-violet-500", dot: "bg-violet-400", label: "Decompose" },
+  agent:     { bar: "bg-bb_blue", dot: "bg-bb_blue-bright", label: "Agent" },
   embed:     { bar: "bg-cyan-500", dot: "bg-cyan-400", label: "Embed" },
   generate:  { bar: "bg-amber", dot: "bg-amber", label: "Generate" },
   full_query:{ bar: "bg-accent", dot: "bg-accent", label: "Full Query" },
@@ -961,7 +659,14 @@ function formatCost(cost) {
 function CostBreakdown({ cost }) {
   if (!cost || !cost.phases || cost.phases.length === 0) return null;
 
-  const { phases, total_cost, total_tokens, wall_time_ms, efficiency } = cost;
+  // One bar per kind of work: an agent run makes several model and embedding calls.
+  const phases = Object.values(cost.phases.reduce((acc, p) => {
+    const prev = acc[p.phase];
+    acc[p.phase] = prev ? { ...prev, cost: prev.cost + p.cost, calls: prev.calls + 1 } : { ...p, calls: 1 };
+    return acc;
+  }, {}));
+  const llm = cost.phases.find((p) => p.phase === "agent")?.model;
+  const { total_cost, total_tokens, wall_time_ms, efficiency } = cost;
   const grade = efficiency?.grade || "B";
   const allCached = phases.every(p => p.cached);
 
@@ -997,7 +702,7 @@ function CostBreakdown({ cost }) {
       {/* Models used */}
       <div className="flex flex-wrap gap-x-3 gap-y-1 mb-3">
         {[
-          { label: "LLM", value: "gpt-4o-mini" },
+          ...(llm ? [{ label: "LLM", value: llm }] : []),
           { label: "Embed", value: "text-embedding-3-small" },
           { label: "Reranker", value: "ms-marco-MiniLM-L-6" },
         ].map(m => (
@@ -1024,7 +729,7 @@ function CostBreakdown({ cost }) {
                     <div className="flex items-center gap-1.5">
                       <span className={`inline-block h-2 w-2 rounded-full ${p.cached ? "bg-accent" : phaseStyle.dot}`} />
                       <span className="text-xs font-mono text-bb-gray-200 font-medium">
-                        {phaseStyle.label}
+                        {phaseStyle.label}{p.calls > 1 ? ` \u00d7${p.calls}` : ""}
                       </span>
                     </div>
                     {p.cached ? (
@@ -1086,129 +791,6 @@ function CostBreakdown({ cost }) {
 
 
 /* ------------------------------------------------------------------ */
-/*  Source parser (shared between timeline and main)                    */
-/* ------------------------------------------------------------------ */
-function parseSource(src) {
-  const filing = src.filing || "";
-  // Check 10-Q first (more specific), then 10-K as default for annual filings
-  // A source like "[10-K XBRL]" should be typed as 10-K, not XBRL
-  let type = "10-K";
-  if (filing.includes("10-Q")) type = "10-Q";
-  else if (filing.includes("10-K")) type = "10-K";
-  else if (filing.toLowerCase().includes("comparison") || filing.toLowerCase().includes("yoy")) type = "YoY";
-  // Prefer explicit ticker field from API; fall back to regex after the "[...]" prefix
-  const tickerMatch = filing.match(/\]\s*([A-Z]{1,5})\b/);
-  const yearMatch = filing.match(/(?:FY\s?)(\d{4})/);
-  return {
-    type, ticker: src.ticker || tickerMatch?.[1] || "", year: yearMatch?.[1] || "",
-    filing, reference: src.reference, date: src.filing_date,
-    url: src.filing_url || null,
-  };
-}
-
-const FILING_TYPE_COLORS = {
-  "10-K": { dot: "bg-bb_blue", badge: "bg-bb_blue-bg text-bb_blue-bright border-bb_blue/30" },
-  "10-Q": { dot: "bg-accent", badge: "bg-accent-bg text-accent border-accent/30" },
-};
-
-/* ------------------------------------------------------------------ */
-/*  Document Timeline (right sidebar)                                  */
-/* ------------------------------------------------------------------ */
-function DocumentTimeline({ sources }) {
-  if (!sources || sources.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-center px-4 py-8">
-        <span className="text-bb-gray-500 font-mono text-xs">No filings loaded</span>
-      </div>
-    );
-  }
-
-  // Parse all sources, keep only 10-K and 10-Q, deduplicate by ticker+type+year+quarter
-  const parsed = sources.map(parseSource);
-  const seen = new Set();
-  const deduped = [];
-  for (const src of parsed) {
-    if (src.type !== "10-K" && src.type !== "10-Q") continue;
-    const qMatch = src.filing.match(/Q([1-4])/);
-    const quarter = qMatch ? qMatch[1] : "";
-    const key = `${src.ticker}|${src.type}|${src.year}|${quarter}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    deduped.push({ ...src, quarter });
-  }
-
-  if (deduped.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center h-full text-center px-4 py-8">
-        <span className="text-bb-gray-500 font-mono text-xs">No filings loaded</span>
-      </div>
-    );
-  }
-
-  return (
-    <div className="space-y-1">
-      {deduped.map((src, i) => {
-        const colors = FILING_TYPE_COLORS[src.type] || FILING_TYPE_COLORS["10-K"];
-        let periodLabel = "";
-        if (src.year) {
-          periodLabel = `FY${src.year}`;
-          if (src.quarter) periodLabel += ` Q${src.quarter}`;
-        }
-
-        const content = (
-          <div className="flex items-center gap-1.5 w-full">
-            <span className={`inline-block rounded px-1 py-0.5 text-xxs font-mono font-semibold border ${colors.badge}`}>
-              {src.type}
-            </span>
-            {src.ticker && (
-              <span className="text-xxs font-mono font-semibold text-bb-gray-100">{src.ticker}</span>
-            )}
-            {periodLabel && (
-              <span className="text-xxs font-mono text-bb-gray-400">{periodLabel}</span>
-            )}
-            {src.url && (
-              <svg className="ml-auto h-3 w-3 flex-shrink-0 text-bb_blue-bright" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />
-              </svg>
-            )}
-          </div>
-        );
-
-        if (src.url) {
-          return (
-            <a
-              key={i}
-              href={src.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="block py-1.5 px-2 rounded bb-row-hover no-underline hover:bg-bb-hover transition-colors"
-            >
-              {content}
-            </a>
-          );
-        }
-        return (
-          <div key={i} className="py-1.5 px-2 rounded">
-            {content}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/*  Result Metadata Strip                                              */
-/* ------------------------------------------------------------------ */
-function ResultMetadataStrip() {
-  return (
-    <div className="flex items-center gap-2 text-xs font-mono">
-      <span className="font-semibold text-accent tracking-wide">SEC Filing Intelligence System</span>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /*  Animated counter component                                         */
 /* ------------------------------------------------------------------ */
 function AnimatedNumber({ value, duration = 1500 }) {
@@ -1264,7 +846,7 @@ function Reveal({ children, delay = 0, className = "" }) {
 }
 
 function LandingPage() {
-  const { displayed, done } = useTypewriter("SEC Filing Intelligence Engine", 65);
+  const { displayed, done } = useTypewriter("SEC Filing Research Agent", 65);
 
   const STATS = [
     { value: 70, suffix: "+", label: "XBRL Metrics" },
@@ -1275,33 +857,33 @@ function LandingPage() {
 
   const FEATURES = [
     {
-      label: "Metric Lookup",
-      desc: "70+ XBRL metrics with 3-layer concept resolution (validated tags, alias map, fuzzy DB search). Automatic statement fallback and Q4 derivation from annual filings.",
+      label: "Exact Figures",
+      desc: "Reported XBRL figures matched by their actual period dates, so year-to-date and prior-year values are never mixed up. Q4 is derived from annual totals.",
       icon: <path strokeLinecap="round" strokeLinejoin="round" d="M4 7v10c0 2.21 3.582 4 8 4s8-1.79 8-4V7M4 7c0 2.21 3.582 4 8 4s8-1.79 8-4M4 7c0-2.21 3.582-4 8-4s8 1.79 8 4m0 5c0 2.21-3.582 4-8 4s-8-1.79-8-4" />,
     },
     {
-      label: "Trend Analysis",
-      desc: "Dedicated timeseries route tracks metrics across years with auto-year expansion for YoY comparison, quarterly + annual hybrid support, and recency-aware data selection.",
+      label: "Trends and Segments",
+      desc: "Multi-year and quarterly series with year-over-year change, plus breakdowns by product, business segment and geography.",
       icon: <path strokeLinecap="round" strokeLinejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />,
     },
     {
-      label: "Narrative Search",
-      desc: "LLM-generated sub-queries searched via batch embeddings, cosine similarity (pgvector), and cross-encoder reranking over Risk Factors and MD&A from 10-K and 10-Q filings.",
+      label: "Reads the Filing",
+      desc: "Searches the text of a specific 10-K or 10-Q for risks, strategy and management's explanation, then reranks for relevance.",
       icon: <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />,
     },
     {
-      label: "Multi-Company",
-      desc: "LLM decomposes queries into per-ticker sub-queries, executed in parallel with fair-share chunk budgeting, data availability pre-checks, and IPO year validation.",
+      label: "Multi-Step Research",
+      desc: "Splits a question into steps, runs lookups in parallel, and tries another approach when one comes back empty.",
       icon: <path strokeLinecap="round" strokeLinejoin="round" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4" />,
     },
     {
-      label: "Smart Routing",
-      desc: "5-way route dispatch (metric lookup, timeseries, narrative, hybrid, full statement) with 12 query types, fiscal year auto-resolution, and dynamic retrieval depth.",
+      label: "Follow-Up Questions",
+      desc: "Remembers the conversation, so you can ask \"what drove that?\" or \"how does Apple compare?\"",
       icon: <path strokeLinecap="round" strokeLinejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />,
     },
     {
-      label: "Source Verification",
-      desc: "Every answer links to the SEC filing on sec.gov, with 0\u2013100 confidence scoring across 5 signals, contradiction detection warnings, and data availability notices.",
+      label: "Self-Checking",
+      desc: "Figures in the answer are traced back to retrieved data. Anything untraceable is sent back for correction, then flagged if it remains.",
       icon: <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />,
     },
   ];
@@ -1316,9 +898,9 @@ function LandingPage() {
 
       {/* Subtitle */}
       <p className="mt-4 text-base font-sans text-bb-gray-400 leading-relaxed max-w-2xl animate-fade-up" style={{ animationDelay: "2s" }}>
-        AI-powered retrieval over official SEC EDGAR filings.
-        Structured XBRL data and vector search across 10-K and 10-Q documents &mdash;
-        answered in seconds with full source attribution.
+        Ask a question and an agent works through official SEC filings to answer it: pulling
+        reported figures, reading management&apos;s explanations, and checking its own numbers.
+        Then ask a follow-up.
       </p>
 
       {/* Coverage pills */}
@@ -1512,119 +1094,26 @@ function LandingPage() {
           </div>
         </Reveal>
 
-        {/* Query Pipeline */}
+        {/* Agent loop */}
         <Reveal delay={150}>
           <div className="rounded border border-bb-border bg-bb-surface p-5 mb-5">
-            <h3 className="text-base font-mono font-semibold text-accent mb-3">Query Pipeline</h3>
+            <h3 className="text-base font-mono font-semibold text-accent mb-3">How the Agent Works</h3>
             <p className="text-sm font-mono text-bb-gray-300 leading-relaxed mb-4">
-              Each query is classified, decomposed into sub-queries, routed through up to 5 retrieval
-              strategies (XBRL lookup, timeseries, vector search, hybrid fusion, full statements), then
-              validated with guardrails and contradiction detection before generating a grounded,
-              citation-backed answer.
+              There is no fixed pipeline. The model decides what to look up, reads the results, and
+              repeats until it can answer. Every step is shown as it happens.
             </p>
-
-            {/* Pipeline flow: 2 rows of 4, connected horizontally + vertically */}
-            {(() => {
-              const ROW1 = [
-                { step: "Input", detail: "Query + validation", color: "text-accent" },
-                { step: "Classify", detail: "Route, tickers, years", color: "text-accent" },
-                { step: "Availability", detail: "FY mapping, IPO checks", color: "text-amber" },
-                { step: "Decompose", detail: "Sub-query split", color: "text-accent" },
-              ];
-              /* Row 2 is reversed: Retrieve is on the right (under Decompose), flows left to Output */
-              const ROW2 = [
-                { step: "Output", detail: "Citations, confidence", color: "text-accent" },
-                { step: "Generate", detail: "LLM + grounded context", color: "text-accent" },
-                { step: "Guardrails", detail: "Filter, contradiction", color: "text-amber" },
-                { step: "Retrieve", detail: "5-route data fetch + rerank", color: "text-bb_blue-bright" },
-              ];
-              const HArrow = ({ direction }) => (
-                <svg className="h-3 w-4 text-accent/50 flex-shrink-0" fill="none" viewBox="0 0 16 12" stroke="currentColor" strokeWidth={1.5}>
-                  {direction === "left" ? (
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M15 6H3m0 0l3-3M3 6l3 3" />
-                  ) : (
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M1 6h12m0 0l-3-3m3 3l-3 3" />
-                  )}
-                </svg>
-              );
-              const VArrow = () => (
-                <svg className="h-4 w-3 text-accent/50" fill="none" viewBox="0 0 12 16" stroke="currentColor" strokeWidth={1.5}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 1v12m0 0l-3-3m3 3l3-3" />
-                </svg>
-              );
-              const StepBox = ({ s }) => (
-                <div className="rounded border border-accent/30 bg-bb-panel px-3 py-2 text-center flex-1 min-w-0">
-                  <div className={`text-xs font-mono font-bold ${s.color}`}>{s.step}</div>
-                  <div className="text-[10px] font-mono text-bb-gray-500 mt-0.5">{s.detail}</div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
+              {[
+                { step: "1. Plan", detail: "Break the question into lookups" },
+                { step: "2. Look up", detail: "Run tools in parallel" },
+                { step: "3. Read and repeat", detail: "Dig deeper or change approach" },
+                { step: "4. Verify", detail: "Trace figures, then answer" },
+              ].map((x) => (
+                <div key={x.step} className="rounded border border-accent/30 bg-bb-panel px-3 py-2 text-center">
+                  <div className="text-xs font-mono font-bold text-accent">{x.step}</div>
+                  <div className="text-[10px] font-mono text-bb-gray-500 mt-0.5">{x.detail}</div>
                 </div>
-              );
-              return (
-                <div className="py-2">
-                  {/* Row 1: left to right */}
-                  <div className="flex items-center gap-0">
-                    {ROW1.map((s, i) => (
-                      <div key={s.step} className="flex items-center flex-1 min-w-0">
-                        <StepBox s={s} />
-                        {i < ROW1.length - 1 && <HArrow direction="right" />}
-                      </div>
-                    ))}
-                  </div>
-                  {/* Down arrow: right-aligned under Decompose, pointing to Retrieve */}
-                  <div className="flex justify-end pr-[calc(12.5%-6px)]">
-                    <VArrow />
-                  </div>
-                  {/* Row 2: right to left (Retrieve → Guardrails → Generate → Output) */}
-                  <div className="flex items-center gap-0">
-                    {ROW2.map((s, i) => (
-                      <div key={s.step} className="flex items-center flex-1 min-w-0">
-                        {i > 0 && <HArrow direction="left" />}
-                        <StepBox s={s} />
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Tier 2: Expanded sub-steps panel */}
-            <div className="mt-4 grid grid-cols-2 gap-4">
-              {/* Left column — Classification & Planning */}
-              <div className="rounded border border-bb-border/50 bg-bb-panel px-4 py-3">
-                <div className="text-xs font-mono font-semibold text-accent mb-2 uppercase tracking-wider">Classification &amp; Planning</div>
-                <ul className="space-y-1.5">
-                  {[
-                    "LLM intent detection (route, query type, tickers, years)",
-                    "Sub-query generation (1\u20134 semantic search queries per question)",
-                    "Fiscal year mapping (calendar year \u2192 fiscal year)",
-                    "Data availability check (filing existence, IPO year validation)",
-                    "Multi-company decomposition (per-ticker sub-query split)",
-                  ].map((text, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-accent/70 flex-shrink-0" />
-                      <span className="text-xs font-mono text-bb-gray-400 leading-relaxed">{text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              {/* Right column — Retrieval Pipeline */}
-              <div className="rounded border border-bb-border/50 bg-bb-panel px-4 py-3">
-                <div className="text-xs font-mono font-semibold text-bb_blue-bright mb-2 uppercase tracking-wider">Retrieval Pipeline</div>
-                <ul className="space-y-1.5">
-                  {[
-                    "XBRL concept resolution (validated tags \u2192 alias map \u2192 fuzzy DB search)",
-                    "5-way route dispatch (metric_lookup, timeseries, narrative, hybrid, full_statement)",
-                    "Batch embedding of sub-queries (single OpenAI API call)",
-                    "Cosine similarity search (pgvector) per ticker \u00d7 year \u00d7 sub-query",
-                    "Cross-encoder reranking (MiniLM-L-6-v2) for precision",
-                  ].map((text, i) => (
-                    <li key={i} className="flex items-start gap-2">
-                      <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-bb_blue-bright/70 flex-shrink-0" />
-                      <span className="text-xs font-mono text-bb-gray-400 leading-relaxed">{text}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              ))}
             </div>
           </div>
         </Reveal>
@@ -1677,26 +1166,26 @@ function LandingPage() {
           </div>
         </Reveal>
 
-        {/* Retrieval routes */}
+        {/* Agent tools */}
         <Reveal delay={150}>
           <div className="rounded border border-bb-border bg-bb-surface p-5 mb-5">
-            <h3 className="text-base font-mono font-semibold text-accent mb-3">Retrieval Routes</h3>
+            <h3 className="text-base font-mono font-semibold text-accent mb-3">Agent Tools</h3>
             <p className="text-sm font-mono text-bb-gray-300 leading-relaxed mb-4">
-              The query classifier analyzes each question and selects the optimal retrieval strategy.
-              Five routes cover the full spectrum from precise metric lookups to open-ended narrative analysis.
+              Five tools cover the range from exact figures to open-ended reading. The agent combines
+              them as each question requires.
             </p>
             <div className="space-y-2.5">
               {[
-                { route: "metric_lookup", color: "text-bb_blue-bright", border: "border-bb_blue/20",
-                  label: "Metric Lookup", desc: "Exact XBRL fact retrieval for specific financial metrics. Queries annual_facts and quarterly_facts tables directly for highest precision." },
-                { route: "timeseries", color: "text-accent", border: "border-accent/20",
-                  label: "Timeseries", desc: "Multi-year trend retrieval with automatic YoY growth calculations, period-over-period changes, CAGR computation, and trend direction." },
-                { route: "narrative", color: "text-amber", border: "border-amber/20",
-                  label: "Narrative Search", desc: "Semantic vector search over embedded filing sections (MD&A, Risk Factors). Cosine similarity finds candidates, cross-encoder reranks for relevance." },
-                { route: "hybrid", color: "text-bb-gray-200", border: "border-bb-gray-400/20",
-                  label: "Hybrid Fusion", desc: "Combines XBRL structured data with narrative vector search. Numbers provide precision while narrative sections add context and qualitative insights." },
-                { route: "full_statement", color: "text-bb-gray-300", border: "border-bb-gray-400/20",
-                  label: "Full Statement", desc: "Retrieves complete financial statements (income statement, balance sheet, cash flow) for broad financial overview queries." },
+                { route: "get_metrics", color: "text-bb_blue-bright", border: "border-bb_blue/20",
+                  label: "Metrics", desc: "Reported figures for several companies and years at once, annual or quarterly, with year-over-year change." },
+                { route: "get_segments", color: "text-accent", border: "border-accent/20",
+                  label: "Segments", desc: "Breaks a metric down by product, business segment and geography to show what drove a change." },
+                { route: "search_filings", color: "text-amber", border: "border-amber/20",
+                  label: "Filing Search", desc: "Semantic search with cross-encoder reranking inside one 10-K or 10-Q: Risk Factors, MD&A and Business." },
+                { route: "get_statement", color: "text-bb-gray-300", border: "border-bb-gray-400/20",
+                  label: "Statements", desc: "Complete income statement, balance sheet or cash flow statement." },
+                { route: "calculate", color: "text-bb-gray-200", border: "border-bb-gray-400/20",
+                  label: "Calculator", desc: "Margins, growth rates and ratios are computed exactly, and only from figures the agent has looked up." },
               ].map((r, i) => (
                 <Reveal key={r.route} delay={i * 80}>
                   <div className={`flex gap-4 items-start rounded border ${r.border} bg-bb-panel px-4 py-3`}>
@@ -1714,22 +1203,19 @@ function LandingPage() {
           <div className="rounded border border-bb-border bg-bb-surface p-5 mb-5">
             <h3 className="text-base font-mono font-semibold text-accent mb-4">Quality Assurance</h3>
             <p className="text-sm font-mono text-bb-gray-300 leading-relaxed mb-4">
-              Config-driven guardrails ensure every answer is grounded, validated, and scored
-              before reaching the user. All thresholds and weights are tunable
-              via <span className="text-bb-gray-200">guardrails.yaml</span>.
+              Automated checks run on every answer. They confirm that figures and citations match
+              retrieved data; they do not judge the reasoning, so read the source for important decisions.
             </p>
             <div className="space-y-4">
               <Reveal delay={0}>
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="h-2 w-2 rounded-full bg-accent" />
-                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Retrieval Guardrails</span>
+                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Figure Tracing</span>
                   </div>
                   <p className="text-sm font-mono text-bb-gray-400 leading-relaxed pl-4">
-                    Every chunk passes similarity and rerank score thresholds before reaching the LLM.
-                    Relational results are capped per-concept to prevent context overload, and
-                    multi-ticker queries use fair-share budgeting so no single company dominates the context.
-                    Zero-result queries return a clear "insufficient data" response instead of hallucinating.
+                    Dollar amounts, percentages and scaled numbers are matched, allowing for rounding,
+                    against what the tools returned.
                   </p>
                 </div>
               </Reveal>
@@ -1737,13 +1223,11 @@ function LandingPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="h-2 w-2 rounded-full bg-amber" />
-                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Contradiction Detection</span>
+                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Self-Correction</span>
                   </div>
                   <p className="text-sm font-mono text-bb-gray-400 leading-relaxed pl-4">
-                    On hybrid queries, narrative claims are cross-checked against XBRL numbers across
-                    7 watched financial concepts. Both directional mismatches (e.g. "revenue increased"
-                    vs. actual decline) and magnitude mismatches (e.g. "grew 15%" vs. actual 8%) are
-                    flagged with severity levels and surfaced alongside the answer.
+                    An answer with an untraceable figure or missing citation goes back to the agent once.
+                    Anything still untraceable is flagged next to the answer.
                   </p>
                 </div>
               </Reveal>
@@ -1751,13 +1235,11 @@ function LandingPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="h-2 w-2 rounded-full bg-bb_blue-bright" />
-                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Multi-Signal Confidence Scoring</span>
+                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Period Matching</span>
                   </div>
                   <p className="text-sm font-mono text-bb-gray-400 leading-relaxed pl-4">
-                    Each answer receives a 0&ndash;100 confidence score from five weighted signals:
-                    retrieval quality, source coverage, cross-source agreement, citation density,
-                    and data recency. Route-specific weight profiles (relational, timeseries, narrative, hybrid)
-                    ensure fair scoring across query types, mapped to four investor-facing tiers.
+                    Facts are chosen by period dates, which avoids mixing quarters with year-to-date totals
+                    and handles fiscal years that end on different dates.
                   </p>
                 </div>
               </Reveal>
@@ -1765,12 +1247,11 @@ function LandingPage() {
                 <div>
                   <div className="flex items-center gap-2 mb-1.5">
                     <div className="h-2 w-2 rounded-full bg-bb_red" />
-                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Scope &amp; Input Validation</span>
+                    <span className="text-sm font-mono font-semibold text-bb-gray-200">Limits</span>
                   </div>
                   <p className="text-sm font-mono text-bb-gray-400 leading-relaxed pl-4">
-                    Queries are validated for length and blocked prompt-injection patterns before classification.
-                    Post-classification, scope checks catch unsupported tickers, out-of-range years, and
-                    unembedded filing sections &mdash; returning actionable rejection messages with coverage boundaries.
+                    Each question has a cap on steps and time. Questions outside the covered companies and
+                    years get a plain explanation instead of a guess.
                   </p>
                 </div>
               </Reveal>
@@ -1784,7 +1265,7 @@ function LandingPage() {
             <h3 className="text-base font-mono font-semibold text-accent mb-4">Tech Stack</h3>
             <div className="grid grid-cols-3 gap-3">
               {[
-                { label: "LLM", value: "GPT-4o" },
+                { label: "LLM", value: "GPT-6 Luna" },
                 { label: "Embeddings", value: "text-embedding-3-small" },
                 { label: "Reranker", value: "MiniLM-L-6-v2" },
                 { label: "Database", value: "PostgreSQL + pgvector" },
@@ -1809,469 +1290,391 @@ function LandingPage() {
 }
 
 /* ------------------------------------------------------------------ */
-/*  Main App component                                                 */
+/*  Agent trace: the steps the agent actually took                     */
+/* ------------------------------------------------------------------ */
+const TOOL_LABELS = {
+  get_metrics: "Metrics",
+  get_segments: "Segments",
+  search_filings: "Filing search",
+  get_statement: "Statement",
+  calculate: "Calculate",
+};
+
+function AgentTrace({ steps, running }) {
+  if (steps.length === 0) return null;
+  return (
+    <ul className="space-y-1.5" aria-label="Agent steps">
+      {steps.map((s) => (
+        <li key={s.id} className="flex items-start gap-2 text-xs font-mono">
+          {s.type === "note" ? (
+            <span className="pl-5 text-bb-gray-300 font-sans">{s.text}</span>
+          ) : (
+            <>
+              <span className="w-3 flex-shrink-0 text-center">
+                {s.ok === undefined ? (
+                  <span className={`inline-block h-2 w-2 rounded-full bg-accent ${running ? "animate-pulse-dot" : "opacity-40"}`} />
+                ) : s.ok ? (
+                  <span className="text-accent">&#10003;</span>
+                ) : (
+                  <span className="text-amber">!</span>
+                )}
+              </span>
+              <div className="min-w-0 break-words">
+                <span className="text-bb_blue-bright">{TOOL_LABELS[s.tool] || s.tool}</span>{" "}
+                <span className="text-bb-gray-200">{s.label}</span>
+                {s.summary && s.tool !== "calculate" && (
+                  <span className={s.ok ? "text-bb-gray-400" : "text-amber"}> &rarr; {s.summary}</span>
+                )}
+              </div>
+            </>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function VerificationBadge({ check }) {
+  if (!check) return null;
+  const missing = check.unsupported_figures || [];
+  if (missing.length > 0) {
+    return (
+      <span className="rounded-full px-2.5 py-0.5 text-xxs font-mono font-semibold border bg-amber-bg text-amber border-amber/30">
+        {missing.length} of {check.figures_checked} figures not traced
+      </span>
+    );
+  }
+  if (!check.figures_checked) return null;
+  return (
+    <span
+      title="Each figure matches a number the agent retrieved or calculated. This does not check the reasoning."
+      className="rounded-full px-2.5 py-0.5 text-xxs font-mono font-semibold border bg-accent-bg text-accent border-accent/30"
+    >
+      {check.figures_checked === 1 ? "1 figure" : `${check.figures_checked} figures`} traced to filings
+    </span>
+  );
+}
+
+function SourceList({ sources }) {
+  return (
+    <ul className="space-y-1">
+      {sources.map((s) => {
+        const type = s.filing.includes("10-Q") ? "10-Q" : "10-K";
+        const period = (s.filing.match(/FY (.+)$/) || [])[1];
+        const body = (
+          <>
+            <span className="text-xxs font-mono text-bb_blue-bright">[{s.id}]</span>
+            <span className="text-xxs font-mono font-semibold text-bb-gray-100">{s.ticker}</span>
+            <span className={`rounded px-1 text-xxs font-mono border ${FILING_TYPE_COLORS[type]}`}>{type}</span>
+            <span className="text-xxs font-mono text-bb-gray-300">FY{period}</span>
+          </>
+        );
+        const cls = "flex items-center gap-1.5 py-1.5 px-2 rounded";
+        return (
+          <li key={s.id} title={s.reference}>
+            {s.filing_url ? (
+              <a href={s.filing_url} target="_blank" rel="noopener noreferrer" className={`${cls} no-underline hover:bg-bb-hover transition-colors`}>{body}</a>
+            ) : (
+              <div className={cls}>{body}</div>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+const FILING_TYPE_COLORS = {
+  "10-K": "bg-bb_blue-bg text-bb_blue-bright border-bb_blue/30",
+  "10-Q": "bg-accent-bg text-accent border-accent/30",
+};
+
+/* ------------------------------------------------------------------ */
+/*  One question and its answer                                        */
+/* ------------------------------------------------------------------ */
+function Turn({ turn, onRetry }) {
+  const { question, status, steps, draft, revising, result, error } = turn;
+  const running = status === "running";
+  const answer = result?.answer || draft;
+  const toolCount = steps.filter((s) => s.type !== "note").length;
+  const untraced = result?.verification?.unsupported_figures || [];
+
+  return (
+    <article className="space-y-3">
+      <div className="flex justify-end">
+        <h2 className="max-w-[85%] whitespace-pre-wrap break-words rounded-lg bg-bb-hover px-4 py-2.5 text-sm font-sans text-bb-gray-100">{question}</h2>
+      </div>
+
+      {running ? (
+        <div className="space-y-2" aria-live="polite">
+          <AgentTrace steps={steps} running />
+          {!draft && (
+            <p className="pl-5 text-xs font-mono text-accent animate-pulse">
+              {revising ? "Correcting the draft..." : !steps.length ? "Planning..." : steps.some((s) => s.type !== "note" && s.ok === undefined) ? "Looking things up..." : "Reading results..."}
+            </p>
+          )}
+        </div>
+      ) : toolCount > 0 && (
+        <details className="group">
+          <summary className="flex cursor-pointer items-center gap-2 text-xs font-mono text-bb-gray-300 transition hover:text-bb-gray-100">
+            <svg className="h-3 w-3 transition group-open:rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+              <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
+            </svg>
+            {toolCount} research {toolCount === 1 ? "step" : "steps"}
+            {result?.verification?.revised && ", 1 correction"}
+          </summary>
+          <div className="mt-2"><AgentTrace steps={steps} /></div>
+        </details>
+      )}
+
+      {answer && (
+        <div className={`grid grid-cols-1 gap-4 ${result?.sources?.length ? "lg:grid-cols-[minmax(0,1fr)_220px]" : ""}`}>
+          <div className="bb-panel-inset min-w-0 rounded-lg bg-bb-panel p-5">
+            <AnswerBlock answer={answer} sources={result?.sources} />
+            {untraced.length > 0 && (
+              <p className="mt-4 rounded border border-amber/30 bg-amber-bg px-3 py-2 text-xs font-sans text-amber">
+                Check before relying on: {untraced.join(", ")}. These could not be matched to retrieved data.
+              </p>
+            )}
+            {result && (
+              <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-bb-border pt-3 text-xxs font-mono text-bb-gray-300">
+                <VerificationBadge check={result.verification} />
+                <span>{result.cache_hit ? "Cached" : `${result.response_time.toFixed(1)}s`}</span>
+                {result.cost && !result.cache_hit && <span>{formatCost(result.cost.total_cost)}</span>}
+              </div>
+            )}
+          </div>
+          {result?.sources?.length > 0 && (
+            <aside className="bb-panel-inset self-start rounded-lg bg-bb-panel p-3">
+              <h3 className="mb-2 px-2 text-xs font-sans font-semibold text-bb-gray-300">Sources</h3>
+              <SourceList sources={result.sources} />
+            </aside>
+          )}
+        </div>
+      )}
+
+      {result?.cost && !result.cache_hit && (
+        <details>
+          <summary className="cursor-pointer text-xs font-mono text-bb-gray-300 hover:text-bb-gray-100">Cost details</summary>
+          <div className="mt-2 max-w-md"><CostBreakdown cost={result.cost} /></div>
+        </details>
+      )}
+
+      {status === "stopped" && <p className="text-xs font-mono text-bb-gray-300">Stopped.</p>}
+      {error && (
+        <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-bb_red/30 bg-bb_red-bg px-4 py-3 text-xs font-sans text-bb_red">
+          <span>{error}</span>
+          {onRetry && <button onClick={onRetry} className="flex-shrink-0 rounded border border-bb_red/40 px-2 py-1 font-semibold hover:bg-bb_red/10">Retry</button>}
+        </div>
+      )}
+    </article>
+  );
+}
+
+/* Apply one server event to a turn. */
+function reduceTurn(turn, event, data) {
+  switch (event) {
+    case "tool_start":
+      return { ...turn, steps: [...turn.steps, data] };
+    case "tool_end":
+      return turn.steps.some((s) => s.id === data.id)
+        ? { ...turn, steps: turn.steps.map((s) => (s.id === data.id ? data : s)) }
+        : { ...turn, steps: [...turn.steps, data] };
+    case "answer_delta":
+      return { ...turn, draft: turn.draft + data.text };
+    case "note": // the streamed text was commentary before more tool calls
+      return { ...turn, draft: "", steps: [...turn.steps, { type: "note", id: `note-${turn.steps.length}`, text: data.text }] };
+    case "revising":
+      return { ...turn, draft: "", revising: true };
+    case "result":
+      return { ...turn, status: "done", draft: "", result: data };
+    case "error":
+      return { ...turn, status: "error", draft: "", error: data.error || "Something went wrong." };
+    default:
+      return turn;
+  }
+}
+
+/* Read a server-sent event stream, calling onEvent(name, data) for each event. */
+async function readEvents(response, onEvent) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) return;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop() || "";
+    for (const part of parts) {
+      const name = part.match(/^event:\s*(.+)/m);
+      const data = part.match(/^data:\s*(.+)/m);
+      if (name && data) onEvent(name[1].trim(), JSON.parse(data[1]));
+    }
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/*  Main App                                                           */
 /* ------------------------------------------------------------------ */
 function App() {
-  const [query, setQuery] = useState("");
-  const [result, setResult] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  // Streaming state
-  const [classification, setClassification] = useState(null);
-  const [planSteps, setPlanSteps] = useState([]);
-  const [activeStep, setActiveStep] = useState(0);
-  const [, setPlanComplete] = useState(false);
-  const stepTimerRef = useRef(null);
+  const [input, setInput] = useState("");
+  const [turns, setTurns] = useState([]);
   const [sessionCost, setSessionCost] = useState(0);
-  const [queriesRemaining, setQueriesRemaining] = useState(null);
+  const [quota, setQuota] = useState(null);
+  const abortRef = useRef(null);
+  const scrollRef = useRef(null);
+  const loading = turns.some((t) => t.status === "running");
 
-  // Fetch rate limit status on mount
-  useEffect(() => {
+  const refreshQuota = useCallback(() => {
     fetch(`${BACKEND_URL}/rate-limit/status`)
       .then((r) => r.json())
-      .then((data) => setQueriesRemaining(data.remaining))
+      .then(setQuota)
       .catch(() => {});
   }, []);
+  useEffect(refreshQuota, [refreshQuota]);
+  useEffect(() => () => abortRef.current?.abort(), []);
 
-  // Clock
-  const [currentTime, setCurrentTime] = useState(new Date());
+  // Bring each new question into view; leave scrolling alone while it streams.
+  const turnCount = turns.length;
   useEffect(() => {
-    const timer = setInterval(() => setCurrentTime(new Date()), 1000);
-    return () => clearInterval(timer);
-  }, []);
+    if (turnCount) scrollRef.current?.lastElementChild?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [turnCount]);
 
-  // Submit query using SSE streaming
-  const handleSearch = useCallback(async (overrideQuery) => {
-    const q = (typeof overrideQuery === "string" ? overrideQuery : query).trim();
-    if (!q) return;
-
-    setQuery(q);
-    setLoading(true);
-    setError(null);
-    setResult(null);
-    setClassification(null);
-    setPlanSteps([]);
-    setActiveStep(0);
-    setPlanComplete(false);
-    if (stepTimerRef.current) clearInterval(stepTimerRef.current);
+  const ask = async (text, previous = turns) => {
+    const question = text.trim();
+    if (!question || abortRef.current) return;
+    const id = `${Date.now()}`;
+    const update = (fn) => setTurns((all) => all.map((t) => (t.id === id ? fn(t) : t)));
+    const controller = new AbortController();
+    abortRef.current = controller;
+    setInput("");
+    setTurns([...previous, { id, question, status: "running", steps: [], draft: "" }]);
 
     try {
       const headers = { "Content-Type": "application/json" };
       if (ADMIN_KEY) headers["x-admin-key"] = ADMIN_KEY;
-      const res = await fetch(`${BACKEND_URL}/query/stream`, {
+      const res = await fetch(`${BACKEND_URL}/agent/stream`, {
         method: "POST",
         headers,
-        body: JSON.stringify({ query: q }),
+        signal: controller.signal,
+        body: JSON.stringify({
+          query: question,
+          history: previous.filter((t) => t.result).slice(-6)
+            .map((t) => ({ question: t.question.slice(0, 2000), answer: t.result.answer.slice(0, 20000) })),
+        }),
       });
-
-      if (res.status === 429) {
-        const body = await res.json();
-        setError(body.error || "Daily query limit reached. Please try again tomorrow.");
-        setLoading(false);
-        return;
-      }
       if (!res.ok) {
-        throw new Error(`Server responded with ${res.status}: ${res.statusText}`);
+        const body = await res.json().catch(() => ({}));
+        throw new Error(typeof body.error === "string" ? body.error : `The server responded with an error (${res.status}).`);
       }
-
-      const reader = res.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-      let stepsReceived = [];
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-
-        const parts = buffer.split("\n\n");
-        buffer = parts.pop() || "";
-
-        for (const part of parts) {
-          const eventMatch = part.match(/^event:\s*(.+)/m);
-          const dataMatch = part.match(/^data:\s*(.+)/m);
-          if (!eventMatch || !dataMatch) continue;
-
-          const eventType = eventMatch[1].trim();
-          let eventData;
-          try {
-            eventData = JSON.parse(dataMatch[1]);
-          } catch {
-            continue;
-          }
-
-          if (eventType === "classification") {
-            setClassification(eventData);
-          }
-
-          if (eventType === "retrieval_plan") {
-            stepsReceived = eventData.steps || [];
-            const steps = stepsReceived;
-            setPlanSteps(steps);
-            setActiveStep(0);
-
-            let step = 0;
-            const intervalMs = Math.max(800, Math.min(2000, 8000 / Math.max(steps.length, 1)));
-            stepTimerRef.current = setInterval(() => {
-              step++;
-              if (step < steps.length) {
-                setActiveStep(step);
-              } else {
-                clearInterval(stepTimerRef.current);
-              }
-            }, intervalMs);
-          }
-
-          if (eventType === "result") {
-            if (stepTimerRef.current) clearInterval(stepTimerRef.current);
-            setPlanComplete(true);
-            setActiveStep(stepsReceived.length);
-            setResult(eventData);
-            if (eventData.cost?.total_cost) {
-              setSessionCost(prev => prev + eventData.cost.total_cost);
-            }
-            setQueriesRemaining((prev) => (prev != null ? Math.max(0, prev - 1) : prev));
-            setLoading(false);
-          }
-
-          if (eventType === "error") {
-            if (stepTimerRef.current) clearInterval(stepTimerRef.current);
-            setError(eventData.error || "An unknown error occurred");
-            setLoading(false);
-          }
-        }
-      }
+      await readEvents(res, (event, data) => {
+        update((t) => reduceTurn(t, event, data));
+        if (event === "result" && data.cost && !data.cache_hit) setSessionCost((c) => c + data.cost.total_cost);
+      });
+      update((t) => (t.status === "running"
+        ? { ...t, status: "error", draft: "", error: "The connection closed before the answer was finished." } : t));
     } catch (err) {
-      if (stepTimerRef.current) clearInterval(stepTimerRef.current);
-      const isNetworkError = err.message === "Failed to fetch" || err.message === "Load failed";
-      setError(
-        isNetworkError
-          ? "Unable to connect to backend. Ensure FastAPI server is running on " + BACKEND_URL
-          : err.message
-      );
-      setLoading(false);
+      const offline = err.message === "Failed to fetch" || err.message === "Load failed";
+      update((t) => (controller.signal.aborted
+        ? { ...t, status: "stopped", draft: "" }
+        : { ...t, status: "error", draft: "", error: offline ? `Cannot reach the server at ${BACKEND_URL}.` : err.message }));
+    } finally {
+      // A new chat may already have started another request.
+      if (abortRef.current === controller) abortRef.current = null;
+      refreshQuota();
     }
-  }, [query]);
+  };
+
+  const stop = () => abortRef.current?.abort();
+  const newChat = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setTurns([]);
+    setInput("");
+  };
 
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const q = params.get("q");
-    if (q) handleSearch(q);
+    const q = new URLSearchParams(window.location.search).get("q");
+    if (q) ask(q);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    return () => { if (stepTimerRef.current) clearInterval(stepTimerRef.current); };
-  }, []);
-
   const handleKeyDown = (e) => {
-    if (e.key === "Enter" && !e.shiftKey && !loading) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
-      handleSearch();
+      if (!loading) ask(input);
     }
-  };
-
-  const handleExample = (q) => {
-    setQuery(q);
-    handleSearch(q);
-  };
-
-  const cleanAnswer = (raw) => {
-    if (!raw) return null;
-    return raw
-      .replace(/---\s*\n\*\*Sources:\*\*.*$/s, "")
-      .replace(/\*\*Sources:\*\*.*$/s, "")
-      .replace(/---\s*\n\*\*Confidence:.*$/s, "")
-      .replace(/\*\*Confidence:.*$/s, "")
-      .trimEnd();
   };
 
   return (
     <div className="h-screen flex flex-col overflow-hidden bg-bb-black text-bb-gray-200 font-sans">
-      {/* ==================== HEADER BAR ==================== */}
       <header className="flex-shrink-0 h-11 flex items-center justify-between px-5 bg-bb-panel border-b border-bb-border">
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2">
-            <svg className="h-4 w-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
-            </svg>
-            <span className="text-sm font-sans font-semibold text-bb-gray-100 tracking-tight">SEC Filing Intelligence</span>
-          </div>
-          {classification && loading && (
-            <span className="text-xxs font-mono text-accent animate-pulse ml-2 px-2 py-0.5 rounded-full bg-accent-bg border border-accent/20">
-              {classification.route_name || classification.route}
-            </span>
-          )}
+        <div className="flex items-center gap-2">
+          <svg className="h-4 w-4 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+            <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
+          </svg>
+          <span className="text-sm font-semibold text-bb-gray-100 tracking-tight">SEC Filing Research Agent</span>
         </div>
-        <div className="flex items-center gap-4">
-          <div className="hidden md:flex items-center gap-1.5">
-            {["10-K", "10-Q"].map((t) => (
-              <span key={t} className="text-xxs font-mono text-bb-gray-400 bg-bb-surface rounded px-1.5 py-0.5 border border-bb-border">{t}</span>
-            ))}
-          </div>
-          <span className="text-xxs font-mono text-bb-gray-500">
-            {currentTime.toLocaleDateString("en-US", { month: "short", day: "2-digit", year: "numeric" })}
-          </span>
-          <span className="text-xxs font-mono text-accent tabular-nums">
-            {currentTime.toLocaleTimeString("en-US", { hour12: false })}
-          </span>
-        </div>
+        {turns.length > 0 && (
+          <button onClick={newChat} className="rounded border border-bb-border px-2.5 py-1 text-xs text-bb-gray-200 transition hover:border-accent/40 hover:bg-bb-hover">
+            New chat
+          </button>
+        )}
       </header>
 
-      {/* ==================== QUERY BAR ==================== */}
-      <div className="flex-shrink-0 bg-bb-panel/50 border-b border-bb-border">
-        <div className="max-w-5xl mx-auto px-5 py-4">
-          <div className="flex gap-3 items-start">
-            <div className="flex-1 relative">
-              <textarea
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                onKeyDown={handleKeyDown}
-                placeholder="Ask about SEC filings — revenue, risk factors, financial statements..."
-                disabled={loading}
-                rows={2}
-                className="w-full rounded-lg bg-bb-surface border border-bb-border px-4 py-3 text-sm font-sans text-bb-gray-100 placeholder-bb-gray-500 outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/20 resize-none transition-all"
-              />
-              <div className="absolute right-3 bottom-2.5 flex items-center gap-1.5 text-xxs font-mono text-bb-gray-500">
-                <kbd className="rounded border border-bb-border bg-bb-black/50 px-1 py-0.5 text-[10px]">Enter</kbd>
-                <span>to search</span>
-              </div>
+      <main className="flex-1 overflow-y-auto">
+        <div className="max-w-5xl mx-auto p-5">
+          {turns.length === 0 ? <LandingPage /> : (
+            <div ref={scrollRef} className="space-y-8">
+              {turns.map((t, i) => (
+                <Turn key={t.id} turn={t}
+                  onRetry={i === turns.length - 1 && !loading ? () => ask(t.question, turns.slice(0, -1)) : undefined} />
+              ))}
             </div>
-            <button
-              onClick={() => handleSearch()}
-              disabled={loading || !query.trim()}
-              className="rounded-lg bg-accent px-5 py-3 text-sm font-sans font-semibold text-bb-black transition hover:bg-accent-bright disabled:opacity-30 disabled:cursor-not-allowed flex items-center gap-2"
-            >
-              {loading ? (
-                <>
-                  <span className="inline-block h-3.5 w-3.5 rounded-full border-2 border-bb-black/30 border-t-bb-black animate-spin" />
-                  Searching...
-                </>
-              ) : (
-                <>
-                  <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                  Search
-                </>
-              )}
-            </button>
+          )}
+        </div>
+      </main>
+
+      <div className="flex-shrink-0 border-t border-bb-border bg-bb-panel">
+        <div className="max-w-5xl mx-auto px-5 py-3">
+          {turns.length === 0 && (
+            <div className="mb-2.5 flex gap-2 overflow-x-auto pb-1">
+              {EXAMPLE_QUERIES.map((q) => (
+                <button key={q} onClick={() => ask(q)}
+                  className="flex-shrink-0 rounded-full border border-bb-border bg-bb-surface px-3 py-1 text-xs text-bb-gray-300 transition hover:border-accent/40 hover:text-bb-gray-100">
+                  {q}
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="flex items-end gap-3">
+            <textarea
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={handleKeyDown}
+              aria-label="Question"
+              placeholder={turns.length ? "Ask a follow-up" : "Ask about a company's SEC filings"}
+              maxLength={1000}
+              rows={2}
+              className="flex-1 rounded-lg bg-bb-surface border border-bb-border px-4 py-2.5 text-sm text-bb-gray-100 placeholder-bb-gray-400 outline-none focus:border-accent/50 focus:ring-1 focus:ring-accent/20 resize-none"
+            />
+            {loading ? (
+              <button onClick={stop} className="rounded-lg border border-bb-border bg-bb-surface px-5 py-3 text-sm font-semibold text-bb-gray-100 transition hover:bg-bb-hover">Stop</button>
+            ) : (
+              <button onClick={() => ask(input)} disabled={!input.trim()}
+                className="rounded-lg bg-accent px-5 py-3 text-sm font-semibold text-bb-black transition hover:bg-accent-bright disabled:opacity-30 disabled:cursor-not-allowed">Ask</button>
+            )}
           </div>
-          {/* Example queries row */}
-          <div className="mt-2.5 flex items-center gap-2 flex-wrap">
-            <span className="text-xxs font-mono text-bb-gray-500">Try:</span>
-            {EXAMPLE_QUERIES.map((eq) => (
-              <button
-                key={eq}
-                onClick={() => handleExample(eq)}
-                disabled={loading}
-                className="rounded-full border border-bb-border bg-bb-surface/50 px-2.5 py-1 text-xxs font-mono text-bb-gray-400 transition hover:border-accent/30 hover:text-bb-gray-200 hover:bg-bb-hover disabled:opacity-30"
-              >
-                {eq}
-              </button>
-            ))}
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xxs font-mono text-bb-gray-300">
+            <span>Not investment advice. Check the linked filing before relying on a figure.</span>
+            <span className="flex items-center gap-4">
+              {quota?.remaining != null && !ADMIN_KEY && <span>{quota.remaining} of {quota.limit} questions left today</span>}
+              {sessionCost > 0 && <span>Session {formatCost(sessionCost)}</span>}
+              <a href="https://github.com/bhattaraisubal-eng/sec-intelligence-system" target="_blank" rel="noopener noreferrer" className="hover:text-bb-gray-100">Subal Bhattarai</a>
+            </span>
           </div>
         </div>
       </div>
-
-      {/* ==================== MAIN BODY ==================== */}
-      <div className="flex flex-1 overflow-hidden">
-
-        {/* ==================== MAIN CONTENT ==================== */}
-        <main className="flex-1 overflow-y-auto">
-          <div className="max-w-5xl mx-auto p-5 space-y-4">
-            {/* Initial loading spinner */}
-            {loading && !classification && <TerminalSpinner />}
-
-            {/* Classification badge */}
-            {classification && !result && (
-              <div className="flex items-center gap-2">
-                <span className="inline-flex items-center gap-1.5 rounded-full bg-bb_blue-bg px-3 py-1 text-xxs font-mono font-semibold text-bb_blue-bright border border-bb_blue/20">
-                  {classification.route_name}
-                </span>
-                <span className="text-xxs font-mono text-bb-gray-400">{classification.reasoning}</span>
-              </div>
-            )}
-
-            {/* Retrieval plan — during loading */}
-            {planSteps.length > 0 && !result && (
-              <RetrievalPlan steps={planSteps} activeStep={activeStep} completed={false} />
-            )}
-
-            {/* Skeleton loader — shown while waiting for answer */}
-            {loading && classification && !result && <AnswerSkeleton />}
-
-            {/* Error */}
-            {error && (
-              <div className="rounded-lg border border-bb_red/30 bg-bb_red-bg px-4 py-3 text-xs font-mono text-bb_red">
-                <span className="font-bold mr-2">ERROR:</span>{error}
-              </div>
-            )}
-
-            {/* Results */}
-            {result && (
-              <div className="space-y-4">
-                {/* Metadata strip */}
-                <ResultMetadataStrip result={result} />
-
-                {/* Retrieval plan — collapsed */}
-                {planSteps.length > 0 && (
-                  <details className="group">
-                    <summary className="flex cursor-pointer items-center gap-2 text-xxs font-mono text-bb-gray-400 transition hover:text-bb-gray-200">
-                      <svg className="h-3 w-3 transition group-open:rotate-90" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                      </svg>
-                      RETRIEVAL PLAN ({planSteps.length} steps)
-                    </summary>
-                    <RetrievalPlan steps={planSteps} activeStep={planSteps.length} completed={true} />
-                  </details>
-                )}
-
-                {/* Answer + Sources side by side */}
-                <div className="grid grid-cols-1 lg:grid-cols-[1fr_240px] gap-4">
-                  {/* Answer card */}
-                  <div className="bb-panel-inset rounded-lg bg-bb-panel p-5">
-                    <div className="flex items-center gap-2 mb-4 pb-2.5 border-b border-bb-border">
-                      <div className="w-1 h-4 bg-accent rounded-full" />
-                      <h2 className="text-xs font-mono font-semibold uppercase tracking-widest text-bb-gray-300">
-                        Analysis
-                      </h2>
-                      {result.confidence && (
-                        <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xxs font-mono font-bold border ${
-                          result.confidence.tier_color === "green" ? "bg-accent-bg text-accent border-accent/30" :
-                          result.confidence.tier_color === "yellow" ? "bg-amber-bg text-amber border-amber/30" :
-                          "bg-bb_red-bg text-bb_red border-bb_red/30"
-                        }`}>
-                          {Math.round(result.confidence.overall_score)}/100
-                        </span>
-                      )}
-                    </div>
-                    <AnswerBlock answer={cleanAnswer(result.answer || (typeof result.data === "string" ? result.data : null))} sources={result.sources} />
-
-                    {Array.isArray(result.data) && result.data.length > 0 && (
-                      <div className="mt-4 overflow-x-auto rounded-lg border border-bb-border">
-                        <table className="w-full text-left text-xs font-mono">
-                          <thead>
-                            <tr className="border-b border-bb-border bg-bb-surface">
-                              {Object.keys(result.data[0]).map((key) => (
-                                <th key={key} className="px-3 py-2 text-xxs font-semibold uppercase tracking-wider text-bb-gray-400">{key}</th>
-                              ))}
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {result.data.map((row, i) => (
-                              <tr key={i} className="border-b border-bb-border/50 bb-row-hover">
-                                {Object.values(row).map((val, j) => (
-                                  <td key={j} className="px-3 py-1.5 text-bb-gray-200 tabular-nums">{val != null ? String(val) : "\u2014"}</td>
-                                ))}
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Sources panel (inline, right side) */}
-                  {result.sources && result.sources.length > 0 && (
-                    <div className="bb-panel-inset rounded-lg bg-bb-panel p-3">
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="text-xxs font-mono font-semibold uppercase tracking-widest text-bb-gray-400">
-                          Sources ({result.sources.length})
-                        </span>
-                        <span className="flex items-center gap-1 rounded bg-bb_blue-bg/50 border border-bb_blue/20 px-1.5 py-0.5">
-                          <svg className="h-2.5 w-2.5 text-bb_blue-bright" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
-                            <path strokeLinecap="round" strokeLinejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
-                          </svg>
-                          <span className="text-xxs font-mono font-semibold text-bb_blue-bright">SEC</span>
-                        </span>
-                      </div>
-                      <DocumentTimeline sources={result.sources} />
-                    </div>
-                  )}
-                </div>
-
-                {/* Fiscal year note */}
-                {result.sources && result.sources.length > 0 && (
-                  <div className="flex items-start gap-2 rounded-lg border border-bb-border bg-bb-surface px-3 py-2">
-                    <svg className="h-3.5 w-3.5 flex-shrink-0 mt-0.5 text-bb-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                    </svg>
-                    <span className="text-xxs font-mono text-bb-gray-500 leading-relaxed">
-                      Sources link to official SEC EDGAR filings. Dates shown are <span className="text-bb-gray-300">fiscal years</span>, which
-                      may differ from calendar years depending on the company's fiscal year-end.
-                    </span>
-                  </div>
-                )}
-
-                {/* Confidence + Cost breakdown — side by side */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <ConfidenceBreakdown confidence={result.confidence} />
-                  <CostBreakdown cost={result.cost} />
-                </div>
-
-              </div>
-            )}
-
-            {/* Empty state — application overview */}
-            {!loading && !result && !error && !classification && (
-              <LandingPage />
-            )}
-          </div>
-        </main>
-      </div>
-
-      {/* ==================== FOOTER STATUS BAR ==================== */}
-      <footer className="flex-shrink-0 h-8 flex items-center justify-between px-5 bg-bb-panel border-t border-bb-border text-xs font-mono">
-        <div className="flex items-center gap-4">
-          <span className="flex items-center gap-1.5 text-accent">
-            <span className="inline-block h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
-            Online
-          </span>
-          {result?.route && (
-            <span className="text-bb-gray-400">
-              Route: <span className="text-bb-gray-200">{result.route_name || ROUTE_LABELS[result.route] || result.route}</span>
-            </span>
-          )}
-          {result?.response_time != null && (
-            <span className="text-bb-gray-400">
-              <span className="text-bb-gray-200 tabular-nums">{result.response_time.toFixed(2)}s</span>
-            </span>
-          )}
-          {result?.cache_hit && (
-            <span className="text-accent font-semibold flex items-center gap-1">
-              <svg className="h-3 w-3" fill="none" viewBox="0 0 24 24" strokeWidth={2} stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 13.5l10.5-11.25L12 10.5h8.25L9.75 21.75 12 13.5H3.75z" />
-              </svg>
-              Cached
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-3">
-          {queriesRemaining != null && (
-            <span className="text-bb-gray-400">
-              <span className={`tabular-nums font-semibold ${queriesRemaining <= 2 ? "text-red-400" : queriesRemaining <= 5 ? "text-amber" : "text-accent"}`}>
-                {queriesRemaining}
-              </span>
-              <span className="text-bb-gray-500">/{DAILY_QUERY_LIMIT} queries</span>
-            </span>
-          )}
-          {sessionCost > 0 && (
-            <span className="text-bb-gray-400">
-              <span className="text-amber tabular-nums font-semibold">
-                {sessionCost < 1
-                  ? `${(sessionCost * 100).toFixed(3)}¢`
-                  : `$${sessionCost.toFixed(2)}`}
-              </span>
-            </span>
-          )}
-          <a href="https://github.com/bhattaraisubal-eng/sec-intelligence-system" target="_blank" rel="noopener noreferrer" className="flex items-center gap-1 text-bb-gray-500 hover:text-bb-gray-300 transition-colors">
-            <svg className="h-3 w-3" viewBox="0 0 16 16" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
-            <span>Subal Bhattarai</span>
-          </a>
-        </div>
-      </footer>
     </div>
   );
 }
