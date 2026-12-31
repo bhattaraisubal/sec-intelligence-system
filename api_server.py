@@ -14,9 +14,13 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# A key pasted into a hosting dashboard with a stray space or line break makes every OpenAI call fail.
+if "OPENAI_API_KEY" in os.environ:
+    os.environ["OPENAI_API_KEY"] = os.environ["OPENAI_API_KEY"].strip()
+
 # Hosted databases (Neon and others) provide DATABASE_URL as a single connection string.
 # Parse it into individual PG_* env vars that the rest of the codebase expects.
-_database_url = os.environ.get("DATABASE_URL")
+_database_url = os.environ.get("DATABASE_URL", "").strip()
 if _database_url and not os.environ.get("PG_HOST"):
     _parsed = urlparse(_database_url)
     os.environ.setdefault("PG_HOST", _parsed.hostname or "localhost")
@@ -29,7 +33,8 @@ if _database_url and not os.environ.get("PG_HOST"):
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 import rate_limit
@@ -41,19 +46,10 @@ from agent_tools import company_overview
 
 app = FastAPI(title="SEC Filing RAG API")
 
-# CORS: allow localhost for dev + production frontend URL from env
-_cors_origins = ["http://localhost:3000"]
-_frontend_url = os.environ.get("FRONTEND_URL", "")
-if _frontend_url:
-    url = _frontend_url.rstrip("/")
-    if not url.startswith("http"):
-        url = "https://" + url
-    _cors_origins.append(url)
-
+# The hosted page is served by this app, so only the local dev frontend is cross-origin.
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=_cors_origins,
-    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_origins=["http://localhost:3000"],
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -66,6 +62,10 @@ ADMIN_API_KEY = os.environ.get("ADMIN_API_KEY", "")
 
 def _get_client_ip(request: Request) -> str:
     """Extract client IP, respecting proxy headers."""
+    # Render sits behind Cloudflare, which rejects requests that try to set this header themselves.
+    # X-Forwarded-For can be faked, so it is only a fallback.
+    if os.environ.get("RENDER") and (ip := request.headers.get("cf-connecting-ip")):
+        return ip.strip()
     forwarded = request.headers.get("x-forwarded-for")
     if forwarded:
         return forwarded.split(",")[0].strip()
@@ -448,3 +448,17 @@ class CacheClearRequest(BaseModel):
 def clear_cache(req: CacheClearRequest = CacheClearRequest()):
     """Clear cache. Optionally specify a layer (query, classify, retrieval)."""
     return cache_clear(req.layer)
+
+
+# --- Web page ---
+# Serves the built frontend when there is one. Declared last so it never hides an API route.
+
+_FRONTEND = os.path.join(os.path.dirname(os.path.abspath(__file__)), "frontend", "build")
+
+if os.path.isfile(os.path.join(_FRONTEND, "index.html")):
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
+    def home():
+        # Always revalidated, so visitors get the new page after a deploy.
+        return FileResponse(os.path.join(_FRONTEND, "index.html"), headers={"Cache-Control": "no-cache"})
+
+    app.mount("/", StaticFiles(directory=_FRONTEND), name="frontend")

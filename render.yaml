@@ -1,4 +1,4 @@
-# Render Blueprint for the backend: Dashboard -> New -> Blueprint.
+# Render Blueprint for the whole app (the backend also serves the web page): Dashboard -> New -> Blueprint.
 services:
   - type: web
     name: sec-intelligence-api
@@ -6,12 +6,17 @@ services:
     plan: free                 # 512 MB; sleeps when idle, so the next request waits for it to wake
     region: virginia           # same region as the Neon database
     branch: main
-    buildCommand: pip install -r requirements-server.txt
+    # --include=dev: Tailwind, which builds the styles, is a dev dependency.
+    buildCommand: pip install -r requirements-server.txt && cd frontend && npm ci --include=dev && npm run build
     startCommand: uvicorn api_server:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /health
     envVars:
       - key: PYTHON_VERSION
         value: "3.14.2"
+      - key: NODE_VERSION
+        value: "24"
+      - key: GENERATE_SOURCEMAP
+        value: "false"
       - key: RERANK_ENABLED    # the reranking model doesn't fit in 512 MB
         value: "false"
       - key: DAILY_QUERY_LIMIT

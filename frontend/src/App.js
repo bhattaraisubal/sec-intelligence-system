@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import About from "./About";
 import Answer from "./Answer";
 
-const BACKEND_URL = process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
+// The hosted page is served by the backend, so it calls its own address.
+const BACKEND_URL = process.env.NODE_ENV === "production" ? "" : process.env.REACT_APP_BACKEND_URL || "http://localhost:8000";
 
 // Admin key from URL param (?admin_key=...) bypasses rate limits
 const ADMIN_KEY = new URLSearchParams(window.location.search).get("admin_key") || "";
@@ -375,7 +376,7 @@ export default function App() {
       const offline = err.message === "Failed to fetch" || err.message === "Load failed";
       update((t) => (controller.signal.aborted
         ? { ...t, status: "stopped", draft: "" }
-        : { ...t, status: "error", draft: "", error: offline ? `Cannot reach the server at ${BACKEND_URL}.` : err.message }));
+        : { ...t, status: "error", draft: "", error: offline ? `Cannot reach the server${BACKEND_URL && ` at ${BACKEND_URL}`}. Please try again in a minute.` : err.message }));
     } finally {
       // A new session may already have started another request.
       if (abortRef.current === controller) abortRef.current = null;

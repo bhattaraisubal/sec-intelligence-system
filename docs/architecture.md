@@ -9,7 +9,7 @@ The SEC Filing Intelligence Engine is a financial data retrieval system that ans
 ```mermaid
 %%{init: {'theme': 'dark', 'themeVariables': {'primaryColor': '#1e293b', 'primaryBorderColor': '#475569', 'lineColor': '#64748b'}}}%%
 graph TD
-    A["🖥️ React Frontend<br/>Vercel"] -->|"SSE / REST"| B["⚡ FastAPI Server<br/>api_server.py"]
+    A["🖥️ React Frontend<br/>served by FastAPI"] -->|"SSE / REST"| B["⚡ FastAPI Server<br/>api_server.py"]
 
     subgraph caching [" ⚡ Cache Layer "]
         C[("Redis Cache<br/>query · classify · retrieval")]
@@ -97,7 +97,7 @@ graph TD
   - `GET /health` - Health check
   - `GET /cache/stats` - Cache statistics
   - `POST /cache/clear` - Clear cache by layer
-- **CORS**: Configured via `FRONTEND_URL` env var
+- **Web page**: Serves the built frontend from `frontend/build`, so production needs no CORS. Only the local dev frontend (`localhost:3000`) is allowed cross-origin
 - **DATABASE_URL**: Auto-parsed into individual `PG_*` env vars for hosted databases
 
 ### Research Agent (`agent.py`, `agent_tools.py`)
