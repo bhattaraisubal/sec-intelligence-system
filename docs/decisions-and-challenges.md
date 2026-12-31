@@ -630,6 +630,8 @@ The three-layer caching strategy was designed around the observation that differ
 
 ### Architecture Decision: Railway + Vercel Split
 
+> **Superseded.** The app now runs on Render (web page and backend) with a Neon database. This section records the original setup.
+
 **Considered alternatives**:
 - **Single platform (Railway for everything)**: Simpler, but Railway charges for static site hosting that Vercel serves for free. Frontend builds also consume Railway build minutes unnecessarily.
 - **AWS (EC2 + RDS + S3/CloudFront)**: Full control, but significant operational overhead (security groups, IAM, certificates, auto-scaling). Overkill for a demo/portfolio project with low traffic.

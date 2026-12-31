@@ -2,7 +2,7 @@
 
 > **Ask questions about SEC filings in plain English.** An AI agent looks up reported figures, reads the filings, checks its numbers, and answers with links to the source. Then you can ask a follow-up.
 
-**Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal/sec-intelligence-system)
+**Live Demo:** [sec-intelligence-api.onrender.com](https://sec-intelligence-api.onrender.com) · **GitHub:** [source code](https://github.com/bhattaraisubal/sec-intelligence-system)
 
 ![An answer comparing Apple and Microsoft, with cited passages highlighted and linked to their source filings](docs/agent-screenshot.png)
 
@@ -339,13 +339,12 @@ python backfill_pipeline.py
 
 ## Deployment
 
-Set up for **Render** (backend), **Neon** (PostgreSQL) and **Vercel** (frontend). `render.yaml` defines the backend: in Render, choose New → Blueprint and pick this repository.
+Hosted on **Render** (web page and backend) and **Neon** (PostgreSQL). `render.yaml` defines the service: in Render, choose New → Blueprint and pick this repository.
 
 | Component | Service |
 |-----------|---------|
-| Frontend | [Vercel](https://vercel.com) (free) |
-| Backend | [Render](https://render.com) (free, 512 MB; sleeps when idle) |
-| Database | [Neon](https://neon.com) with pgvector (about 3.5 GB, so a paid plan) |
+| Web page and backend | [Render](https://render.com) (free, 512 MB; sleeps when idle) |
+| Database | [Neon](https://neon.com) with pgvector (about 2 GB, so a paid plan) |
 
 ### Environment Variables (Render)
 
@@ -353,7 +352,6 @@ Set up for **Render** (backend), **Neon** (PostgreSQL) and **Vercel** (frontend)
 |----------|-------------|
 | `DATABASE_URL` | Neon's pooled connection string (auto-parsed into PG_* vars) |
 | `OPENAI_API_KEY` | OpenAI API key |
-| `FRONTEND_URL` | Vercel frontend URL (for CORS) |
 | `EMBEDDING_MODEL` | `text-embedding-3-small` |
 | `EMBEDDING_DIMENSION` | `1536` |
 | `AGENT_MODEL` | Optional. Agent model (default `gpt-6-luna`) |
@@ -361,14 +359,6 @@ Set up for **Render** (backend), **Neon** (PostgreSQL) and **Vercel** (frontend)
 | `RERANK_ENABLED` | Optional. `false` skips the reranking model, which doesn't fit in 512 MB (default `true`) |
 | `DAILY_QUERY_LIMIT` | Optional. Questions per visitor per day, including follow-ups (default `5`) |
 | `GLOBAL_DAILY_LIMIT` | Optional. Questions per day across all visitors (default `60`) |
-
-Deploy the backend before the frontend: the web app needs `/agent/stream`.
-
-### Environment Variables (Vercel)
-
-| Variable | Description |
-|----------|-------------|
-| `REACT_APP_BACKEND_URL` | Render backend URL |
 
 ## API Endpoints
 
