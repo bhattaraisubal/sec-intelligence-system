@@ -2,7 +2,7 @@
 
 > **Query SEC filings in plain English.** Structured XBRL data + vector search over filing narratives — answers in seconds, not hours.
 
-**Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal-eng/sec-intelligence-system)
+**Live Demo:** [sec-intelligence-system.vercel.app](https://sec-intelligence-system.vercel.app) · **GitHub:** [source code](https://github.com/bhattaraisubal/sec-intelligence-system)
 
 ![Demo](demo.gif)
 
@@ -247,7 +247,7 @@ sec_rag_system/
 
 ```bash
 # Clone
-git clone https://github.com/bhattaraisubal-eng/sec-intelligence-system.git
+git clone https://github.com/bhattaraisubal/sec-intelligence-system.git
 cd sec-intelligence-system
 
 # Backend

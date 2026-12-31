@@ -1670,7 +1670,7 @@ function App() {
             <span className="flex items-center gap-4">
               {quota?.remaining != null && !ADMIN_KEY && <span>{quota.remaining} of {quota.limit} questions left today</span>}
               {sessionCost > 0 && <span>Session {formatCost(sessionCost)}</span>}
-              <a href="https://github.com/bhattaraisubal-eng/sec-intelligence-system" target="_blank" rel="noopener noreferrer" className="hover:text-bb-gray-100">Subal Bhattarai</a>
+              <a href="https://github.com/bhattaraisubal/sec-intelligence-system" target="_blank" rel="noopener noreferrer" className="hover:text-bb-gray-100">Subal Bhattarai</a>
             </span>
           </div>
         </div>
